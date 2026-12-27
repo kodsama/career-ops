@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+// List each application form's fields (label, id, type, required, options) so
+// the agent can draft answers and a fill plan. Reads only; fills nothing.
+//
+// Usage: node apply-queue/form-read.mjs <jobs.json> <out-dir>
+// jobs.json: [["<row id>", "<posting url>"], ...] -> <out-dir>/<row id>.json
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+import path from 'node:path';
+import { freshLaunchOptions } from '../apply-scope.mjs';
+import { formUrl } from './forms.mjs';
+
+const [jobsPath, outDir] = process.argv.slice(2);
+if (!jobsPath || !outDir) {
+  console.error('Usage: node apply-queue/form-read.mjs <jobs.json> <out-dir>');
+  process.exit(2);
+}
+const jobs = JSON.parse(fs.readFileSync(jobsPath, 'utf8'));
+const browser = await chromium.launch(freshLaunchOptions({ channel: 'chrome', headless: true }))
+  .catch(() => chromium.launch(freshLaunchOptions({ headless: true })));
+
+await Promise.all(jobs.map(async ([id, url]) => {
+  const p = await browser.newPage();
+  let out;
+  try {
+    await p.goto(formUrl(url), { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+    await p.waitForTimeout(4000);
+    const apply = p.getByRole('link', { name: /^apply( now| for this job)?$/i })
+      .or(p.getByRole('button', { name: /^apply( now| for this job)?$/i }));
+    if (!(await p.locator('input[type=email]').count()) && await apply.count()) {
+      await apply.first().click().catch(() => {});
+      await p.waitForTimeout(4000);
+    }
+    await p.waitForSelector('input[type=email],input[type=file]', { timeout: 15000, state: 'attached' }).catch(() => {});
+    out = await p.evaluate(() => {
+      const vis = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) || e.type === 'file';
+      const labelOf = e => {
+        let l = e.id && document.querySelector('label[for="' + CSS.escape(e.id) + '"]');
+        if (!l && e.getAttribute('aria-labelledby')) l = document.getElementById(e.getAttribute('aria-labelledby').split(' ')[0]);
+        if (!l) l = e.closest('fieldset')?.querySelector('legend') || e.closest('label');
+        if (!l) {
+          let c = e.parentElement;
+          for (let k = 0; k < 4 && c; k++, c = c.parentElement) {
+            const x = c.querySelector('label,legend,[class*=label]');
+            if (x && !x.contains(e)) { l = x; break; }
+          }
+        }
+        return (l?.innerText || e.getAttribute('aria-label') || e.placeholder || e.name || '').trim().replace(/\s+/g, ' ').slice(0, 300);
+      };
+      const seen = new Set();
+      const fields = [];
+      document.querySelectorAll('input,textarea,select').forEach(e => {
+        if (e.type === 'hidden' || e.type === 'submit' || !vis(e) || /recaptcha/i.test(e.id + e.name)) return;
+        const group = (e.type === 'radio' || e.type === 'checkbox') ? (e.closest('fieldset')?.querySelector('legend')?.innerText || e.name) : null;
+        const key = group ? 'g:' + group : (e.id || e.name || Math.random());
+        if (seen.has(key)) { if (group) fields.find(x => x.key === key).opts.push(labelOf(e)); return; }
+        seen.add(key);
+        fields.push({
+          key, tag: e.tagName.toLowerCase(), type: e.type, id: e.id, name: e.name,
+          q: group ? group.trim().replace(/\s+/g, ' ') : labelOf(e),
+          req: e.required || e.getAttribute('aria-required') === 'true' || /\*\s*$/.test(labelOf(e)),
+          opts: e.tagName === 'SELECT' ? [...e.options].map(o => o.text.trim()).filter(Boolean).slice(0, 25) : group ? [labelOf(e)] : undefined,
+        });
+      });
+      const wall = /sign in|log in|create account/i.test(document.body.innerText.slice(0, 3000)) && !fields.some(x => x.type === 'email');
+      return { title: document.title, url: location.href, fields, wall };
+    });
+  } catch (e) {
+    out = { error: String(e.message).slice(0, 200) };
+  }
+  fs.writeFileSync(path.join(outDir, id + '.json'), JSON.stringify(out, null, 1));
+  await p.close();
+}));
+await browser.close();

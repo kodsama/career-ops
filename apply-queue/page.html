@@ -1,0 +1,489 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Apply Queue</title>
+<meta name="claude:search" content="A personal job application queue: a list of scored roles ordered by location priority, each with the reasons behind its score, a posting link and buttons to mark it applied or discarded. Applied roles carry their application date and a button that copies a tab-separated row ready to paste into a job-search spreadsheet; a link field adds jobs applied to elsewhere. Plain cards on a light grey ground, like a simple tracker or kanban column.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one working column; summary strip, then priority-ordered queue, then Applied and Discarded drawers. */
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --fg: #15202b; --muted: #5b6875; --line: #dde3e9;
+  --accent: #2c55d6; --accent-ink: #ffffff;
+  --ok: #1f7a4d; --ok-bg: #e3f3ea; --warn: #8a5a00; --warn-bg: #fdf1d8; --off: #6b7682; --off-bg: #eceff2;
+  --tier1: #2c55d6; --tier1-bg: #e6ecfc; --tier2: #6a3fc0; --tier2-bg: #efe8fb;
+  --f-display: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f151b; --surface: #172029; --fg: #e6ecf1; --muted: #9aa7b3; --line: #2a3640;
+  --accent: #7d9bff; --accent-ink: #0f151b;
+  --ok: #6fd3a0; --ok-bg: #173327; --warn: #f0c267; --warn-bg: #3a2c10; --off: #9aa7b3; --off-bg: #222c35;
+  --tier1: #9db3ff; --tier1-bg: #1d2a4d; --tier2: #c4a8ff; --tier2-bg: #2c2147; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f151b; --surface: #172029; --fg: #e6ecf1; --muted: #9aa7b3; --line: #2a3640;
+  --accent: #7d9bff; --accent-ink: #0f151b;
+  --ok: #6fd3a0; --ok-bg: #173327; --warn: #f0c267; --warn-bg: #3a2c10; --off: #9aa7b3; --off-bg: #222c35;
+  --tier1: #9db3ff; --tier1-bg: #1d2a4d; --tier2: #c4a8ff; --tier2-bg: #2c2147; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+header { display: grid; gap: 6px; }
+h1 { font-family: var(--f-display); font-size: 30px; font-weight: 700; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; max-width: 65ch; }
+.strip { display: flex; flex-wrap: wrap; gap: 10px 24px; font-family: var(--f-mono); font-size: 13px; color: var(--muted); }
+.strip b { color: var(--fg); font-weight: 500; font-variant-numeric: tabular-nums; }
+.note { font-size: 13px; color: var(--warn); }
+h2 { font-family: var(--f-display); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px; }
+.list { display: grid; gap: 10px; }
+.job { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; grid-template-columns: 56px minmax(0,1fr) auto; gap: 14px; align-items: start; }
+.score { font-family: var(--f-mono); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.score small { display: block; font-size: 11px; color: var(--muted); }
+button.pv { font: inherit; font-size: 13px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--accent); cursor: pointer; }
+button.pv:hover { background: var(--tier1-bg); }
+.jd { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 480px; overflow: auto; }
+.main { min-width: 0; display: grid; gap: 4px; }
+.title { font-weight: 600; font-size: 16px; }
+.title .co { color: var(--muted); font-weight: 500; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+.chip { font-family: var(--f-mono); font-size: 11px; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.02em; white-space: nowrap; }
+.t1 { color: var(--tier1); background: var(--tier1-bg); }
+.t2 { color: var(--tier2); background: var(--tier2-bg); }
+.t3 { color: var(--off); background: var(--off-bg); }
+.live { color: var(--ok); background: var(--ok-bg); }
+.agg, .unc { color: var(--warn); background: var(--warn-bg); }
+.bad { color: #b3261e; background: #fbe4e2; }
+:root[data-theme="dark"] .bad { color: #ff9a92; background: #3d1714; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bad { color: #ff9a92; background: #3d1714; } }
+.why.fail { color: #b3261e; font-weight: 500; }
+.qa { display: grid; gap: 10px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.qa summary { font-size: 12px; }
+.qai { display: grid; gap: 4px; }
+.qq { font-size: 13px; font-weight: 600; }
+.qq.miss { color: #b3261e; }
+.qa-a { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+.qa .tsv { font: 13px var(--f-body); }
+.strip b.badn { color: #b3261e; }
+.why { font-size: 13px; color: var(--fg); opacity: 0.85; overflow-wrap: anywhere; }
+.links { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
+.links a { color: var(--accent); text-decoration: none; font-weight: 500; }
+.links a:hover { text-decoration: underline; }
+.links .rep { font-family: var(--f-mono); color: var(--muted); }
+.acts { display: flex; flex-direction: column; gap: 6px; }
+button { font: 500 13px var(--f-body); border-radius: 7px; padding: 6px 12px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--fg); white-space: nowrap; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.danger { background: #c8322b; color: #fff; border-color: #c8322b; }
+button.danger:hover { background: #a82620; border-color: #a82620; }
+button.go { background: #1f7a4d; color: #fff; border-color: #1f7a4d; }
+button.go:hover { background: #17603c; border-color: #17603c; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: 0.5; cursor: default; }
+details { background: transparent; }
+summary { cursor: pointer; font-family: var(--f-display); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding: 4px 0; }
+details .list { margin-top: 10px; }
+.done .job { opacity: 0.78; }
+.empty { color: var(--muted); font-size: 14px; padding: 18px; border: 1px dashed var(--line); border-radius: 10px; }
+.stamp { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.why.disc { color: var(--warn); }
+.undo { position: sticky; top: max(8px, env(safe-area-inset-top, 0px)); z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--fg); color: var(--bg); border-radius: 10px; padding: 10px 14px; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
+.undo span { flex: 1 1 200px; min-width: 0; }
+.undo button { background: var(--bg); color: var(--fg); border-color: var(--bg); }
+.undo button.x { background: transparent; color: var(--bg); border-color: transparent; }
+.dform { grid-column: 1 / -1; display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.dq { font-weight: 600; font-size: 14px; }
+.kinds { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
+.kind { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.fit { display: flex; flex-wrap: wrap; gap: 8px; }
+.fit select, .fit input { font: 14px var(--f-body); padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--fg); min-width: 0; }
+.fit input { flex: 1 1 220px; }
+.drow { display: flex; gap: 8px; }
+.rat { margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 13px; }
+.rat li { display: grid; grid-template-columns: 16px minmax(0,1fr); gap: 4px; }
+.rat .k { font-family: var(--f-mono); font-weight: 500; text-align: center; }
+.rat .p { color: var(--ok); } .rat .m { color: var(--warn); } .rat .n { color: var(--muted); }
+.rath { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 4px; }
+.sumrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+.tsv { width: 100%; font: 12px var(--f-mono); padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--fg); resize: vertical; }
+.hint { font-size: 13px; color: var(--muted); }
+.sheetwrap { margin-top: 10px; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.sheet { border-collapse: collapse; width: 100%; font-size: 13px; }
+.sheet th, .sheet td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
+.sheet th { position: sticky; top: 0; background: var(--surface); color: var(--muted); font-weight: 600; z-index: 1; }
+.sheet td.nt { white-space: normal; min-width: 260px; }
+.sheet tr.off td { opacity: 0.45; }
+.sheet input { width: 18px; height: 18px; cursor: pointer; }
+.sheet a { color: var(--accent); }
+@media (max-width: 560px) {
+  .job { grid-template-columns: 44px minmax(0,1fr); }
+  .acts { grid-column: 1 / -1; flex-direction: row; }
+  h1 { font-size: 25px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <div class="undo" id="undo" role="status" hidden><span id="undoMsg"></span><button type="button" id="undoBtn">Revert</button><button type="button" class="x" id="undoClose" aria-label="Dismiss">Dismiss</button></div>
+  <header>
+    <h1>Apply Queue</h1>
+    <p class="sub">Roles worth applying for, sorted by grade, highest first; roles not yet graded come last. Equal grades follow your location tiers. Mark each one Applied or Discarded; Claude reads your choices back into the tracker. Manual Apply opens the posting and marks it applied. Auto Apply queues a role for Claude to fill the application form; tell Claude "run auto-apply" and it fills each queued form, then stops before Submit for you to review.</p>
+    <div class="strip" id="strip"><span>Loading roles…</span></div>
+    <div class="note" id="note" hidden></div>
+  </header>
+
+  <section>
+    <h2>To apply</h2>
+    <div class="list" id="open"><div class="empty">Roles appear here once Claude adds them after a scan or evaluation.</div></div>
+  </section>
+
+  <section>
+    <h2>Add a job you applied to elsewhere</h2>
+    <form class="fit" id="addForm">
+      <input type="url" id="addUrl" placeholder="Job URL (LinkedIn, company site, ...)" aria-label="Job URL" required>
+      <input type="date" id="addDate" aria-label="Date applied" style="flex:0 0 auto">
+      <textarea class="tsv" id="addText" rows="4" maxlength="20000" placeholder="Optional: paste the job description too (useful for LinkedIn, which Claude often can't open)" aria-label="Job description text"></textarea>
+      <button type="submit" class="primary" id="addBtn">Add applied job</button>
+    </form>
+    <p class="hint" style="margin:6px 0 0">It lands in Applied as "Waiting for Claude to analyse". Then tell Claude "analyse new Apply Queue entries": it reads the posting, grades it and fills in company, role and country.</p>
+  </section>
+
+  <details id="appliedBox">
+    <summary>Applied (<span id="nApplied">0</span>)</summary>
+    <div class="sumrow fit">
+      <label class="hint" for="fromDate">From</label><input type="date" id="fromDate">
+      <label class="hint" for="toDate">to</label><input type="date" id="toDate">
+      <button type="button" class="primary" id="copyAll">Copy selected rows</button>
+    </div>
+    <div class="sheetwrap"><table class="sheet" id="sheet" aria-label="Spreadsheet rows in the date range"></table></div>
+    <p class="hint" id="lastCopy" style="margin:6px 0 0"></p>
+    <p class="hint" id="copyHint" style="margin:2px 0 0">Columns: Application, Company, Position, Source, Status, Country, Link, Contact, Contact 2, Contact 3, Note, Year.</p>
+    <textarea class="tsv" id="tsvBox" rows="3" hidden readonly aria-label="Spreadsheet rows to copy"></textarea>
+
+    <div class="list done" id="applied"></div>
+  </details>
+
+  <details id="discardedBox">
+    <summary>Discarded (<span id="nDiscarded">0</span>)</summary>
+    <div class="list done" id="discarded"></div>
+  </details>
+</div>
+
+<script>
+(function () {
+  // Tier labels come from jobs/_meta.tiers (["Fully remote", "Copenhagen", ...]),
+  // written by the agent from config/profile.yml apply_queue.tiers.
+  const TIER_CLS = ["t1", "t1", "t2", "t2", "t2", "t3"];
+  const tierOf = p => { const n = Math.min(Math.max(Number(p) || 6, 1), 6), names = (meta && meta.tiers) || []; return ["Tier " + n + (names[n - 1] ? " · " + names[n - 1] : ""), TIER_CLS[n - 1]]; };
+  const LIVE = { live: ["Live at employer", "live"], aggregator: ["Live on aggregator only", "agg"], unconfirmed: ["Can't confirm open", "unc"] };
+  const REASONS = { location: "Location / relocation", comp: "Compensation too low", seniority: "Seniority or scope wrong", skills: "Skills gap", domain: "Industry / domain", company: "Company concerns", workauth: "Work permit / visa", other: "Other" };
+  const DEL = {};
+  const previewing = new Set();
+  const qaDraft = {};
+  function qaBlock(r) {
+    const d = r.data, edit = d.autoApply === "needs-input";
+    const box = el(edit ? "form" : "details", "qa");
+    box.appendChild(edit ? el("div", "dq", "The application form asks (edit, then approve):") : el("summary", null, "Form answers (" + d.autoApplyQA.length + ")"));
+    const dr = qaDraft[r.id] || (qaDraft[r.id] = {});
+    const val = (x, i) => dr[i] != null ? dr[i] : (x.a || "");
+    d.autoApplyQA.forEach((x, i) => {
+      const w = el("label", "qai");
+      w.appendChild(el("span", "qq" + (edit && x.needs && !val(x, i) ? " miss" : ""), x.q + (x.needs ? " *" : "")));
+      if (edit) {
+        const ta = el("textarea", "tsv"); ta.value = val(x, i); ta.placeholder = x.hint || "Your answer";
+        ta.rows = Math.min(10, Math.max(1, Math.ceil(ta.value.length / 85)));
+        ta.addEventListener("input", () => { dr[i] = ta.value; });
+        w.appendChild(ta);
+        if (x.hint && x.a) w.appendChild(el("span", "hint", x.hint));
+      } else w.appendChild(el("div", "qa-a", x.a || "–"));
+      box.appendChild(w);
+    });
+    if (edit) {
+      const go = el("button", "primary", "Approve answers and continue"); go.type = "submit"; go.disabled = !db || busy.has(r.id);
+      box.addEventListener("submit", e => {
+        e.preventDefault();
+        const qa = d.autoApplyQA.map((x, i) => Object.assign({}, x, { a: String(val(x, i)).trim() }));
+        const miss = qa.filter(x => x.needs && !x.a);
+        if (miss.length) { showNote("Still needed: " + miss.map(x => x.q).join("; ")); return; }
+        showNote(""); delete qaDraft[r.id];
+        setStatus(r.id, { autoApplyQA: qa, autoApply: "approved", autoApplyAt: new Date().toISOString(), autoApplyNote: "Answers approved. Claude fills the form on the next run." });
+      });
+      box.appendChild(go);
+    }
+    return box;
+  }
+  let db = null, rows = [], busy = new Set(), discarding = null, appliedRows = [], meta = null;
+
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function safeUrl(u) { return typeof u === "string" && /^https:\/\//i.test(u) ? u : null; }
+  function today() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function appliedOn(d) { return d.appliedAt || (d.updatedAt ? String(d.updatedAt).slice(0, 10) : ""); }
+  function sourceOf(d) {
+    if (d.source) return d.source;
+    const u = String(d.url || "");
+    const map = [["linkedin.", "LinkedIn"], ["greenhouse.io", "Greenhouse"], ["ashbyhq.com", "Ashby"], ["lever.co", "Lever"], ["workable.com", "Workable"], ["smartrecruiters.com", "SmartRecruiters"], ["jobicy.com", "Jobicy"], ["himalayas.app", "Himalayas"]];
+    const hit = map.find(([h]) => u.includes(h));
+    return hit ? hit[1] : "Company site";
+  }
+  const clean = v => String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ").trim();
+  function sheetRow(d) {
+    const day = appliedOn(d);
+    const grade = d.score != null ? Number(d.score).toFixed(1) + "/5" : "";
+    const why = d.sheetNote || d.brief || "";
+    const note = grade && why ? grade + ": " + why : grade || why;
+    return [day, d.company, d.role, sourceOf(d), "", d.country || d.location, d.url, d.contact1, d.contact2, d.contact3, note, day.slice(0, 4)].map(clean).join("\t");
+  }
+  async function copyText(text, fallbackBox) {
+    try { await navigator.clipboard.writeText(text); showNote(""); flash("Copied. Paste it into your spreadsheet."); }
+    catch (e) { fallbackBox.hidden = false; fallbackBox.value = text; fallbackBox.focus(); fallbackBox.select(); flash("Copying was blocked here: the row is selected below, press Cmd+C or Ctrl+C."); }
+  }
+  function flash(msg) { const h = document.getElementById("copyHint"); if (h) h.textContent = msg; }
+
+  function card(r) {
+    const d = r.data;
+    const job = el("article", "job");
+    const sc = el("div", "score", d.score != null ? Number(d.score).toFixed(1) : "–");
+    sc.appendChild(el("small", null, d.score != null ? "/ 5" : "not scored"));
+    job.appendChild(sc);
+
+    const main = el("div", "main");
+    const t = el("div", "title"); t.appendChild(document.createTextNode((d.role || "") + " ")); t.appendChild(el("span", "co", "· " + (d.company || "")));
+    main.appendChild(t);
+    const meta = el("div", "meta");
+    const tier = tierOf(d.priority); meta.appendChild(el("span", "chip " + tier[1], tier[0]));
+    const lv = LIVE[d.live]; if (lv) meta.appendChild(el("span", "chip " + lv[1], lv[0]));
+    const AA = { "needs-input": ["Auto Apply: needs your answers", "agg"], approved: ["Auto Apply: answers approved, queued", "unc"], requested: ["Auto Apply queued", "unc"], running: ["Auto Apply: filling form…", "t1"], filled: ["Auto Apply: form filled, waiting for your Submit", "live"], failed: ["Auto Apply failed", "bad"] };
+    const aa = d.status === "open" && AA[d.autoApply]; if (aa) meta.appendChild(el("span", "chip " + aa[1], aa[0]));
+    if (d.status === "applied" && d.autoApply === "submitted") meta.appendChild(el("span", "chip live", "Submitted via Auto Apply"));
+    meta.appendChild(el("span", null, [d.location, d.mode].filter(Boolean).join(" · ")));
+    main.appendChild(meta);
+    if (d.note) main.appendChild(el("div", "why", d.note));
+    if (d.status === "open" && d.autoApply && d.autoApplyNote) main.appendChild(el("div", d.autoApply === "failed" ? "why fail" : "why disc", (d.autoApply === "failed" ? "Failed: " : "") + d.autoApplyNote + (d.autoApplyAt ? " (" + String(d.autoApplyAt).slice(0, 16).replace("T", " ") + ")" : "")));
+    if (Array.isArray(d.autoApplyQA) && d.autoApplyQA.length && (d.status === "open" || d.status === "applied")) main.appendChild(qaBlock(r));
+    if (Array.isArray(d.rationale) && d.rationale.length) {
+      main.appendChild(el("div", "rath", d.score != null ? "Why " + Number(d.score).toFixed(1) + ":" : "Why:"));
+      const ul = el("ul", "rat");
+      d.rationale.forEach(x => {
+        const kind = x && x.k === "+" ? ["+", "p"] : x && x.k === "-" ? ["\u2212", "m"] : ["\u00b7", "n"];
+        const li = el("li"); li.appendChild(el("span", "k " + kind[1], kind[0])); li.appendChild(el("span", null, x && x.t || "")); ul.appendChild(li);
+      });
+      main.appendChild(ul);
+    }
+    const links = el("div", "links");
+    const u = safeUrl(d.url);
+    if (u) { const a = el("a", null, d.status === "open" ? "Open posting ↗" : "Posting ↗"); a.href = u; a.target = "_blank"; a.rel = "noopener"; links.appendChild(a); }
+    if (d.report) links.appendChild(el("span", "rep", d.report));
+    if (d.jdText) {
+      const shown = previewing.has(r.id);
+      const pb = el("button", "pv", shown ? "Hide posting" : "Preview posting"); pb.type = "button"; pb.setAttribute("aria-expanded", String(shown));
+      pb.addEventListener("click", () => { shown ? previewing.delete(r.id) : previewing.add(r.id); render(); });
+      links.appendChild(pb);
+    }
+    if (d.status === "applied" && appliedOn(d)) links.appendChild(el("span", "stamp", "Applied " + appliedOn(d)));
+    else if (d.status === "discarded" && d.updatedAt) links.appendChild(el("span", "stamp", "Discarded " + String(d.updatedAt).slice(0, 10)));
+    main.appendChild(links);
+    if (d.jdText && previewing.has(r.id)) main.appendChild(el("div", "jd", d.jdText));
+    job.appendChild(main);
+
+    if (d.status === "discarded" && d.discardType) {
+      const why = d.discardType === "closed" ? "Not open: posting closed or gone" : "Not a fit: " + (REASONS[d.discardReason] || "other") + (d.discardNote ? " · " + d.discardNote : "");
+      main.appendChild(el("div", "why disc", why));
+    }
+
+    if (d.status === "open" && discarding === r.id) { job.appendChild(discardForm(r)); return job; }
+
+    const acts = el("div", "acts");
+    const mk = (label, fn, primary) => { const b = el("button", primary === true ? "primary" : primary || null, label); b.type = "button"; b.disabled = !db || busy.has(r.id); b.addEventListener("click", fn); return b; };
+    if (d.status === "open") {
+      acts.appendChild(mk("Manual Apply", () => { if (u) window.open(u, "_blank", "noopener"); setStatus(r.id, { status: "applied", appliedAt: today() }); }, true));
+      const queue = () => setStatus(r.id, { autoApply: "requested", autoApplyAt: new Date().toISOString(), autoApplyNote: DEL });
+      acts.appendChild(["requested", "running", "filled", "needs-input", "approved"].includes(d.autoApply)
+        ? mk("Cancel Auto Apply", () => setStatus(r.id, { autoApply: DEL, autoApplyAt: DEL, autoApplyNote: DEL }), false)
+        : d.autoApply === "failed" ? mk("Retry Auto Apply", queue, "danger") : mk("Auto Apply", queue, "go"));
+      if (d.autoApply === "failed" || d.autoApply === "filled") acts.appendChild(mk("It went through", () => setStatus(r.id, { status: "applied", appliedAt: today(), autoApply: "submitted", autoApplyAt: new Date().toISOString(), autoApplyNote: "You confirmed the application went through.", syncPending: true }), "go"));
+      acts.appendChild(mk("Discard…", () => { discarding = r.id; render(); }, false));
+    } else {
+      if (d.status === "applied") { const b = mk("Copy row", () => copyText(sheetRow(d), document.getElementById("tsvBox")), true); b.disabled = false; acts.appendChild(b); }
+      acts.appendChild(mk("Move back", () => setStatus(r.id, { status: "open", appliedAt: DEL, discardType: DEL, discardReason: DEL, discardNote: DEL, autoApply: DEL, autoApplyAt: DEL, autoApplyNote: DEL }), false));
+    }
+    job.appendChild(acts);
+    return job;
+  }
+
+  const QUICK = [["closed", "Closed / gone"], ["location", "Location"], ["workauth", "Work permit / visa"], ["comp", "Pay too low"], ["seniority", "Seniority / scope"], ["skills", "Skills gap"], ["domain", "Industry"], ["company", "Company"]];
+  function discardForm(r) {
+    const f = el("form", "dform");
+    f.addEventListener("submit", e => e.preventDefault());
+    f.appendChild(el("div", "dq", "Discard " + (r.data.company || "this role") + ": why?"));
+    const go = patch => { discarding = null; setStatus(r.id, Object.assign({ status: "discarded" }, patch)); };
+    const kinds = el("div", "kinds");
+    QUICK.forEach(([k, label]) => {
+      const b = el("button", k === "closed" ? "primary" : null, label); b.type = "button"; b.disabled = !db;
+      b.addEventListener("click", () => go(k === "closed"
+        ? { discardType: "closed", discardReason: DEL, discardNote: DEL }
+        : { discardType: "not-fit", discardReason: k, discardNote: DEL }));
+      kinds.appendChild(b);
+    });
+    f.appendChild(kinds);
+    const fit = el("div", "fit");
+    const note = el("input"); note.type = "text"; note.id = "dn-" + r.id; note.placeholder = "Other reason, press Enter"; note.maxLength = 200; note.setAttribute("aria-label", "Other reason");
+    const save = el("button", null, "Discard (other)"); save.type = "submit"; save.disabled = !db;
+    const cancel = el("button", null, "Cancel"); cancel.type = "button";
+    fit.appendChild(note); fit.appendChild(save); fit.appendChild(cancel);
+    f.appendChild(fit);
+    save.addEventListener("click", () => go({ discardType: "not-fit", discardReason: "other", discardNote: note.value.trim() || DEL }));
+    cancel.addEventListener("click", () => { discarding = null; render(); });
+    f.addEventListener("keydown", e => { if (e.key === "Escape") { discarding = null; render(); } });
+    return f;
+  }
+
+  function render() {
+    const by = s => rows.filter(r => (r.data.status || "open") === s);
+    const grade = r => r.data.score != null ? Number(r.data.score) : -1;
+    const open = by("open").sort((a, b) => grade(b) - grade(a) || (a.data.priority || 9) - (b.data.priority || 9));
+    const applied = by("applied").sort((a, b) => appliedOn(b.data).localeCompare(appliedOn(a.data)));
+    appliedRows = applied;
+    const discarded = by("discarded").sort((a, b) => String(b.data.updatedAt).localeCompare(String(a.data.updatedAt)));
+    const fill = (id, list, emptyText) => { const box = document.getElementById(id); box.replaceChildren(); if (!list.length) { if (emptyText) box.appendChild(el("div", "empty", emptyText)); return; } list.forEach(r => box.appendChild(card(r))); };
+    fill("open", open, rows.length ? "Nothing left to apply for. Run a scan to find more." : "No roles yet. Claude adds them after a scan or evaluation.");
+    fill("applied", applied, "None yet.");
+    fill("discarded", discarded, "None yet.");
+    document.getElementById("nApplied").textContent = applied.length;
+    document.getElementById("nDiscarded").textContent = discarded.length;
+    const strip = document.getElementById("strip"); strip.replaceChildren();
+    const stat = (label, n) => { const s = el("span"); s.appendChild(el("b", null, String(n))); s.appendChild(document.createTextNode(" " + label)); strip.appendChild(s); };
+    stat("to apply", open.length);
+    stat("live at employer", open.filter(r => r.data.live === "live").length);
+    stat("applied", applied.length);
+    stat("discarded", discarded.length);
+    const aaN = s => open.filter(r => r.data.autoApply === s).length;
+    if (aaN("requested")) stat("Auto Apply queued", aaN("requested"));
+    if (aaN("needs-input")) stat("need your answers", aaN("needs-input"));
+    if (aaN("running")) stat("filling now", aaN("running"));
+    if (aaN("filled")) stat("waiting for your Submit", aaN("filled"));
+    if (aaN("failed")) { const s = el("span"); s.appendChild(el("b", "badn", String(aaN("failed")))); s.appendChild(document.createTextNode(" Auto Apply failed")); strip.appendChild(s); }
+  }
+
+  async function setStatus(id, patch) {
+    if (!db || busy.has(id)) return;
+    busy.add(id); render();
+    const row = rows.find(r => r.id === id);
+    const next = Object.assign({}, row ? row.data : {}, patch, { updatedAt: new Date().toISOString() });
+    Object.keys(next).forEach(k => { if (next[k] === DEL || next[k] === null || next[k] === undefined || next[k] === "") delete next[k]; });
+    try {
+      await db.doc("jobs/" + id).set(next);
+      if (row && patch.status && patch.status !== "open") showUndo(id, row.data, (row.data.company || "Role") + (patch.status === "applied" ? " marked applied, posting opened." : " discarded."));
+      else if (lastUndo && lastUndo.id === id) hideUndo();
+    }
+    catch (e) { showNote(e && e.code === "invalid_argument" ? "This account can't change the queue. Open the page signed in to claude.ai with the account that owns it." : "That change didn't save (" + (e && (e.code || e.message) || "unknown error") + "). Reload the page and try again."); }
+    finally { busy.delete(id); render(); }
+  }
+
+  let lastUndo = null;
+  function showUndo(id, prev, msg) { lastUndo = { id, prev: Object.assign({}, prev) }; document.getElementById("undoMsg").textContent = msg + " Didn't apply?"; document.getElementById("undo").hidden = false; }
+  function hideUndo() { lastUndo = null; document.getElementById("undo").hidden = true; }
+  document.getElementById("undoClose").addEventListener("click", hideUndo);
+  document.getElementById("undoBtn").addEventListener("click", async () => {
+    if (!lastUndo || !db) return;
+    const { id, prev } = lastUndo; hideUndo();
+    const back = Object.assign({}, prev, { status: "open", updatedAt: new Date().toISOString() });
+    delete back.appliedAt; delete back.discardType; delete back.discardReason; delete back.discardNote;
+    busy.add(id); render();
+    try { await db.doc("jobs/" + id).set(back); }
+    catch (e) { showNote("Revert didn't save (" + (e && (e.code || e.message) || "unknown error") + "). Use Move back in the Applied list."); }
+    finally { busy.delete(id); render(); }
+  });
+
+  function showNote(msg) { const n = document.getElementById("note"); n.textContent = msg; n.hidden = !msg; }
+
+  document.getElementById("addDate").value = today();
+  document.getElementById("addForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const url = document.getElementById("addUrl").value.trim();
+    if (!/^https:\/\//i.test(url)) { flash("Paste a full https:// link."); return; }
+    if (!db) { flash("Sign in to add entries."); return; }
+    if (rows.some(r => r.data.url === url)) { flash("That job is already in the queue."); return; }
+    let host = ""; try { host = new URL(url).hostname.replace(/^www\./, ""); } catch (x) {}
+    const id = "manual-" + Date.now().toString(36);
+    const btn = document.getElementById("addBtn"); btn.disabled = true;
+    try {
+      const jd = document.getElementById("addText").value.trim();
+      const doc = { company: host, role: "Waiting for Claude to analyse", url, status: "applied", appliedAt: document.getElementById("addDate").value || today(), priority: 5, needsAnalysis: true, source: url.includes("linkedin.") ? "LinkedIn" : "", updatedAt: new Date().toISOString() };
+      if (jd) doc.jdText = jd;
+      await db.doc("jobs/" + id).set(doc);
+      document.getElementById("addUrl").value = ""; document.getElementById("addText").value = ""; flash("Added. Ask Claude to analyse it.");
+      document.getElementById("appliedBox").open = true;
+    } catch (x) { flash(x && x.code === "invalid_argument" ? "This account can't add entries. Sign in with the account that owns the queue." : "That didn't save (" + (x && (x.code || x.message) || "unknown error") + "). Try again."); }
+    finally { btn.disabled = false; }
+  });
+
+  const fromEl = document.getElementById("fromDate"), toEl = document.getElementById("toDate");
+  let datesTouched = false;
+  [fromEl, toEl].forEach(i => i.addEventListener("input", () => { datesTouched = true; renderSheet(); }));
+  const unchecked = new Set();
+  function inRange() {
+    const from = fromEl.value || "0000-00-00", to = toEl.value || "9999-12-31";
+    return appliedRows.filter(r => { const d = appliedOn(r.data); return d >= from && d <= to; }).sort((a, b) => appliedOn(a.data).localeCompare(appliedOn(b.data)));
+  }
+  function renderSheet() {
+    const t = document.getElementById("sheet"); t.replaceChildren();
+    const list = inRange();
+    const head = el("tr");
+    const allBox = el("input"); allBox.type = "checkbox"; allBox.id = "sheetAll"; allBox.setAttribute("aria-label", "Select all rows");
+    allBox.checked = list.length > 0 && list.every(r => !unchecked.has(r.id));
+    allBox.addEventListener("change", () => { list.forEach(r => allBox.checked ? unchecked.delete(r.id) : unchecked.add(r.id)); renderSheet(); });
+    const th0 = el("th"); th0.appendChild(allBox); head.appendChild(th0);
+    ["Application", "Company", "Position", "Source", "Country", "Link", "Note"].forEach(h => head.appendChild(el("th", null, h)));
+    const thead = el("thead"); thead.appendChild(head); t.appendChild(thead);
+    const tb = el("tbody");
+    if (!list.length) { const tr = el("tr"); const td = el("td", "hint", "No applications in this date range."); td.colSpan = 8; tr.appendChild(td); tb.appendChild(tr); }
+    list.forEach(r => {
+      const d = r.data, on = !unchecked.has(r.id);
+      const tr = el("tr", on ? null : "off");
+      const cb = el("input"); cb.type = "checkbox"; cb.checked = on; cb.id = "row-" + r.id; cb.setAttribute("aria-label", "Include " + (d.company || "row"));
+      cb.addEventListener("change", () => { cb.checked ? unchecked.delete(r.id) : unchecked.add(r.id); renderSheet(); });
+      const td0 = el("td"); td0.appendChild(cb); tr.appendChild(td0);
+      const cells = sheetRow(d).split("\t");
+      [cells[0], cells[1], cells[2], cells[3], cells[5]].forEach(v => tr.appendChild(el("td", null, v)));
+      const tl = el("td"); const u = safeUrl(d.url); if (u) { const a = el("a", null, "Open"); a.href = u; a.target = "_blank"; a.rel = "noopener"; tl.appendChild(a); } tr.appendChild(tl);
+      tr.appendChild(el("td", "nt", cells[10]));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    const n = list.filter(r => !unchecked.has(r.id)).length;
+    document.getElementById("copyAll").textContent = "Copy " + n + " selected row" + (n === 1 ? "" : "s");
+  }
+  toEl.value = today();
+  function applyMeta() {
+    const last = meta && meta.lastCopiedOn;
+    document.getElementById("lastCopy").textContent = last ? "Last copied " + last + (meta.lastRange ? " (rows " + meta.lastRange + ")" : "") + "." : "Not copied yet: the range starts at your first application.";
+    if (datesTouched) { renderSheet(); return; }
+    const first = appliedRows.map(r => appliedOn(r.data)).filter(Boolean).sort()[0] || today();
+    fromEl.value = last || first; toEl.value = today();
+    renderSheet();
+  }
+  document.getElementById("copyAll").addEventListener("click", async () => {
+    const from = fromEl.value || "0000-00-00", to = toEl.value || "9999-12-31";
+    if (from > to) { flash("The start date is after the end date."); return; }
+    const list = inRange().filter(r => !unchecked.has(r.id));
+    if (!list.length) { flash("No rows selected between " + from + " and " + to + "."); return; }
+    await copyText(list.map(r => sheetRow(r.data)).join("\n"), document.getElementById("tsvBox"));
+    if (document.getElementById("tsvBox").hidden) flash(list.length + " row" + (list.length > 1 ? "s" : "") + " from " + from + " to " + to + " copied. Paste them into your spreadsheet.");
+    datesTouched = false;
+    if (db) { try { await db.doc("jobs/_meta").set(Object.assign({}, meta, { lastCopiedOn: today(), lastRange: from + " to " + to, updatedAt: new Date().toISOString() })); } catch (e) {} }
+  });
+
+  (async () => {
+    db = await claude.use("db");
+    if (!db) { document.getElementById("strip").textContent = "Sign in to claude.ai to see and update this queue."; return; }
+    const timer = setTimeout(() => showNote("The queue can't be reached yet. It will appear when the connection returns."), 10000);
+    db.collection("jobs").onSnapshot(snap => {
+      if (!snap.metadata.fromCache) { clearTimeout(timer); showNote(""); }
+      const all = snap.docs.map(s => ({ id: s.id, data: s.data() || {} }));
+      meta = (all.find(r => r.id === "_meta") || {}).data || null;
+      rows = all.filter(r => r.id.charAt(0) !== "_");
+      render();
+      applyMeta();
+    }, err => { clearTimeout(timer); showNote("The queue stopped updating (" + (err && err.code || "error") + "). Reopen the page."); });
+  })();
+})();
+</script>
+
+</body></html>

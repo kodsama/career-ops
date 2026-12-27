@@ -1,0 +1,56 @@
+// tests/apply-queue/forms.test.mjs — submit detection for Auto Apply. A wrong
+// answer either moves an unsent application to Applied or leaves a sent one failed.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { isSubmitRequest, responseStatus, acceptedSubmit, pageOutcome, formUrl } from '../../apply-queue/forms.mjs';
+
+test('counts ATS submit POSTs, not analytics or GETs', () => {
+  assert.equal(isSubmitRequest('POST', 'https://boards-api.greenhouse.io/v1/boards/x/jobs/1/application'), true);
+  assert.equal(isSubmitRequest('POST', 'https://careers.airmee.com/applications'), true);
+  assert.equal(isSubmitRequest('GET', 'https://careers.airmee.com/applications'), false);
+  assert.equal(isSubmitRequest('POST', 'https://x.com/analytics/apply-click'), false);
+  assert.equal(isSubmitRequest('POST', 'https://www.google.com/recaptcha/api2/submit'), false);
+});
+
+test('a 200 whose body is a refusal counts as refused', () => {
+  assert.equal(responseStatus(200, '{"errors":[{"message":"invalid"}]}'), 422);
+  assert.equal(responseStatus(200, 'We couldn\'t submit your application'), 422);
+  assert.equal(responseStatus(200, '{"success": false}'), 422);
+  assert.equal(responseStatus(200, '{"data":{"ok":true}}'), 200);
+});
+
+test('Ashby counts only with FormSubmitSuccess', () => {
+  const ashby = 'https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSubmitSingleApplicationFormAction';
+  assert.equal(acceptedSubmit([{ url: ashby, status: 200, body: '{"formControls":[]}' }]), false);
+  assert.equal(acceptedSubmit([{ url: ashby, status: 200 }]), false);
+  assert.equal(acceptedSubmit([{ url: ashby, status: 200, body: '{"__typename":"FormSubmitSuccess"}' }]), true);
+});
+
+test('other ATSs count on a 2xx/3xx submit, never on a 4xx', () => {
+  const gh = 'https://boards.greenhouse.io/x/jobs/1/application';
+  assert.equal(acceptedSubmit([{ url: gh, status: 302 }]), true);
+  assert.equal(acceptedSubmit([{ url: gh, status: 422 }]), false);
+  assert.equal(acceptedSubmit([]), false);
+});
+
+test('a step save on a multi-step form is not a submission', () => {
+  assert.equal(isSubmitRequest('POST', 'https://www.linkedin.com/talentwidgets/apply-with-linkedin'), false);
+  assert.equal(acceptedSubmit([
+    { url: 'https://careers.hellofresh.com/careers/applySubmit', status: 200 },
+    { url: 'https://careers.hellofresh.com/applySubmit', status: 200 },
+  ]), false);
+});
+
+test('reads the outcome from the confirmation page', () => {
+  assert.equal(pageOutcome('Thank you for applying to Acme!', 'https://x.com/jobs/1'), 'submitted');
+  assert.equal(pageOutcome('', 'https://x.com/jobs/1/applications/abc/thanks/'), 'submitted');
+  assert.equal(pageOutcome('Your application was flagged as possible spam', 'https://x.com'), 'rejected');
+  assert.equal(pageOutcome('First name * Last name *', 'https://x.com/apply'), null);
+});
+
+test('maps Ashby and Workable postings to their form URL', () => {
+  assert.equal(formUrl('https://jobs.ashbyhq.com/acme/123'), 'https://jobs.ashbyhq.com/acme/123/application');
+  assert.equal(formUrl('https://jobs.ashbyhq.com/acme/123/application'), 'https://jobs.ashbyhq.com/acme/123/application');
+  assert.equal(formUrl('https://apply.workable.com/acme/j/ABC'), 'https://apply.workable.com/acme/j/ABC/apply/');
+  assert.equal(formUrl('https://boards.greenhouse.io/acme/jobs/1'), 'https://boards.greenhouse.io/acme/jobs/1');
+});

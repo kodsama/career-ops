@@ -224,7 +224,9 @@ Available commands:
   /career-ops tracker   → Application status overview
   /career-ops agent-inbox → Queue/drain requests for the next session (data/agent-inbox.md)
   /career-ops apply     → Live application assistant (Playwright from this checkout, does not submit)
+  /career-ops apply-queue → Live Apply Queue page: Auto Apply from it, clicks synced to the tracker
   /career-ops scan      → Scan portals and discover new offers
+  /career-ops auto      → Whole loop: discover boards, scan, evaluate, fill the Apply Queue
   /career-ops discover  → Resolve a company list to scannable ATS boards + append to portals.yml (zero-token)
   /career-ops capture   → Record a posting in the inbox, no evaluation (URL + optional JD text)
   /career-ops triage    → Fast first-pass go/no-go score from modes/_brief.md (writes no files)

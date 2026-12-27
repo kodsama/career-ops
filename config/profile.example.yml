@@ -534,3 +534,32 @@ cover_letter:
 #     cross_role_bucket: "all_EM_roles"
 #     applied_to: ["Senior Software Engineer"]
 #     last_apply_date: "2026-01-01"
+
+# ── Apply Queue page + Auto Apply (modes/apply-queue.md) ───────────────────
+#
+# apply_queue:
+#   artifact_slug: ""          # the published apply-queue/page.html
+#   db_slug: ""                # its database
+#   min_score: 3.0             # rows below this grade are not added
+#   tiers: ["Fully remote", "Home city", "Second city", "Region", "Rest of country", "Elsewhere"]
+#   cv_pdf: ""                 # optional: the one CV PDF every form gets
+#
+# Reusable form answers. Auto Apply pre-fills forms from these and saves the
+# answers you give or edit on the page, so later forms need less input.
+# Self-identification answers are voluntary: keep only what you chose to give.
+#
+# application_answers:
+#   salary_expectation:
+#     answer: "I would like to know the range for this position."
+#     when: "Free-text salary question. A numeric-only field: ask on the card."
+#   phone_format:
+#     answer: "+15551234567 (no spaces)"
+#   cover_letter:
+#     answer: "Always attach a cover letter when the form offers one."
+#     format: "Greeting; opening tied to the role; profile paragraph; 5 'Lead: impact' bullets; first-weeks paragraph; closing; sign-off."
+#
+# /career-ops auto: discover boards, scan, evaluate, fill the Apply Queue.
+# auto:
+#   add_boards: ask          # ask | auto | off: may it write new boards to portals.yml?
+#   discover_since_days: 14
+#   max_evaluations: 15      # the rest wait in data/pipeline.md

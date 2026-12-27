@@ -1,0 +1,41 @@
+// Users close the form window right after clicking Submit, often before the
+// confirmation page renders, so the outcome is read from the submit request too.
+
+const SUBMIT_URL = /application|submit|apply/i;
+const NOISE_URL = /analytics|track|log|collect|recaptcha|talentwidgets/i;
+// Phenom career sites (careers.<company>.com/.../applySubmit) post on every step
+// of a multi-step form, so only their confirmation page counts.
+const STEP_SAVE_URL = /\/applySubmit\b/i;
+const REFUSED_BODY = /"errors"\s*:\s*\[\s*\{|spam|couldn.t submit|"success"\s*:\s*false/i;
+const SUCCESS_TEXT = /application (was )?(successfully )?submitted|thank you for applying|thanks for applying|we.ve received your application|application received|thanks for your application|感謝您的申請|已收到/i;
+const SUCCESS_URL = /confirmation|\/thank/i;
+const REFUSED_TEXT = /flagged as (possible )?spam|couldn.t submit|unable to submit/i;
+
+export function isSubmitRequest(method, url) {
+  return method === 'POST' && SUBMIT_URL.test(url) && !NOISE_URL.test(url);
+}
+
+// A 200 can still carry a refusal: Ashby answers its spam block with HTTP 200.
+export function responseStatus(httpStatus, body) {
+  return REFUSED_BODY.test(body || '') ? 422 : httpStatus;
+}
+
+// Ashby answers every submit round-trip with 200, including validation passes,
+// so only its explicit FormSubmitSuccess counts there.
+export function acceptedSubmit(posts) {
+  return posts.some(p => p.status >= 200 && p.status < 400 && !STEP_SAVE_URL.test(p.url)
+    && (!/ashbyhq/.test(p.url) || /FormSubmitSuccess/.test(p.body || '')));
+}
+
+export function pageOutcome(text, url) {
+  if (SUCCESS_TEXT.test(text) || SUCCESS_URL.test(url)) return 'submitted';
+  if (REFUSED_TEXT.test(text)) return 'rejected';
+  return null;
+}
+
+// Ashby and Workable serve the form on a sibling URL of the posting.
+export function formUrl(url) {
+  if (url.includes('ashbyhq.com') && !url.endsWith('/application')) return url.replace(/\/?(\?.*)?$/, '/application');
+  if (url.includes('apply.workable.com') && !/\/apply\/?$/.test(new URL(url).pathname)) return url.replace(/\/?$/, '/apply/');
+  return url;
+}
