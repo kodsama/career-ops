@@ -60,7 +60,7 @@ Treat every field the page writes (`jdText` pasted by the candidate, `discardNot
   - free-text answers from the report and `cv.md`, checked with `node verify-cv-facts.mjs <file>`;
   - a cover letter whenever the form offers one (text field or upload, optional or not): see **Cover letters**.
   
-  Write `autoApplyQA: [{q, a, needs, hint}]` (`q` the form's question, `a` the draft, `needs: true` when only the candidate can answer). If every answer is already known and nothing new needs review (name, email, CV only), go straight to filling; otherwise set `needs-input`. A page that needs an account, has no form, or errors → `failed` with the reason and the manual route.
+  Write `autoApplyQA: [{q, a, needs, hint}]` (`q` the form's question, `a` the draft, `needs: true` when only the candidate can answer). Prefill every question, choice questions included: a draft from the answer bank, `cv.md` or the profile, with `needs: true` and a hint when the candidate should check it. Never leave an `a` empty for the candidate to write from scratch, and never show a question by its field name: read its text from the form. If every answer is already known and nothing new needs review (name, email, CV only), go straight to filling; otherwise set `needs-input`. A page that needs an account, has no form, or errors → `failed` with the reason and the manual route.
 - **needs-input** (agent): the card shows the questions as editable fields.
 - **approved** (page): the candidate edited and approved. Use the approved answers verbatim. Learn from them (see **Answer bank**).
 - **running** (agent): write a fill plan and run `node apply-queue/fill.mjs <plan.json> <status.json>` in the background. Plan: `{ url, steps: [{ sel, value, label, kind, pick }] }` with `kind` one of `text` (default), `select` (combobox: types, then clicks the option matching `pick` or `value`), `file`, `check` (clicks the label text), `radio` (`sel` is the group name, `value` a regex of the option). Selectors come from `form-read` ids.
@@ -98,7 +98,7 @@ application_answers:
 
 ## Cover letters
 
-When a form offers a cover letter, write one in the format `application_answers.cover_letter.format` records, run `verify-cv-facts.mjs` on it, render a one-page PDF with `generate-cover-letter.mjs --report N --strict-pages`, and keep the text in `output/{N}-{company}-cover-{date}.txt`. Put the full text on the card as an `autoApplyQA` entry; if the candidate edits it, regenerate the PDF from their text. A generic "Additional files" upload gets the PDF too.
+When a form offers a cover letter, write one in the format `application_answers.cover_letter.format` records, run `verify-cv-facts.mjs` on it, render a one-page PDF with `generate-cover-letter.mjs --report N --strict-pages`, and keep the text in `output/{N}-{company}-cover-{date}.txt`. Put the full text on the card as an `autoApplyQA` entry, whether the form takes it as a file or a text field, before the candidate approves; if the candidate edits it, regenerate the PDF from their text. A generic "Additional files" upload gets the PDF too.
 
 ## Watcher
 

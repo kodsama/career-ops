@@ -47,12 +47,25 @@ await Promise.all(jobs.map(async ([id, url]) => {
         }
         return (l?.innerText || e.getAttribute('aria-label') || e.placeholder || e.name || '').trim().replace(/\s+/g, ' ').slice(0, 300);
       };
+      // A group's question sits in a legend, or (Ashby, Lever) in text beside the
+      // options: the nearest ancestor with text beyond the option labels holds it.
+      const groupLabel = e => {
+        const legend = e.closest('fieldset')?.querySelector('legend');
+        if (legend) return legend.innerText.trim();
+        const opts = [...document.getElementsByName(e.name)].map(labelOf).sort((x, y) => y.length - x.length);
+        for (let c = e.parentElement, k = 0; c && k < 7; c = c.parentElement, k++) {
+          let t = c.innerText.replace(/\s+/g, ' ');
+          for (const o of opts) t = t.replace(o, '');
+          if (t.trim()) return t.trim().slice(0, 300);
+        }
+        return e.name;
+      };
       const seen = new Set();
       const fields = [];
       document.querySelectorAll('input,textarea,select').forEach(e => {
         if (e.type === 'hidden' || e.type === 'submit' || !vis(e) || /recaptcha/i.test(e.id + e.name)) return;
-        const group = (e.type === 'radio' || e.type === 'checkbox') ? (e.closest('fieldset')?.querySelector('legend')?.innerText || e.name) : null;
-        const key = group ? 'g:' + group : (e.id || e.name || Math.random());
+        const group = (e.type === 'radio' || e.type === 'checkbox') ? groupLabel(e) : null;
+        const key = group ? 'g:' + (e.name || group) : (e.id || e.name || Math.random());
         if (seen.has(key)) { if (group) fields.find(x => x.key === key).opts.push(labelOf(e)); return; }
         seen.add(key);
         fields.push({
