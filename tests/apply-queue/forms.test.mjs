@@ -54,3 +54,9 @@ test('maps Ashby and Workable postings to their form URL', () => {
   assert.equal(formUrl('https://apply.workable.com/acme/j/ABC'), 'https://apply.workable.com/acme/j/ABC/apply/');
   assert.equal(formUrl('https://boards.greenhouse.io/acme/jobs/1'), 'https://boards.greenhouse.io/acme/jobs/1');
 });
+
+test('an ATS host named apply does not make every POST a submit', () => {
+  assert.equal(isSubmitRequest('POST', 'https://apply.workable.com/cdn-cgi/challenge-platform/h/g/jsd/oneshot/17ee31ac63'), false);
+  assert.equal(isSubmitRequest('POST', 'https://apply.workable.com/api/v1/jobs/ABC123/apply'), true);
+  assert.equal(isSubmitRequest('POST', 'https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSubmitSingleApplicationFormAction'), true);
+});

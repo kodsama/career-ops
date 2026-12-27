@@ -2,7 +2,7 @@
 // confirmation page renders, so the outcome is read from the submit request too.
 
 const SUBMIT_URL = /application|submit|apply/i;
-const NOISE_URL = /analytics|track|log|collect|recaptcha|talentwidgets/i;
+const NOISE_URL = /analytics|track|log|collect|recaptcha|talentwidgets|cdn-cgi/i;
 // Phenom career sites (careers.<company>.com/.../applySubmit) post on every step
 // of a multi-step form, so only their confirmation page counts.
 const STEP_SAVE_URL = /\/applySubmit\b/i;
@@ -11,8 +11,12 @@ const SUCCESS_TEXT = /application (was )?(successfully )?submitted|thank you for
 const SUCCESS_URL = /confirmation|\/thank/i;
 const REFUSED_TEXT = /flagged as (possible )?spam|couldn.t submit|unable to submit/i;
 
+// Match the path and query only: apply.workable.com would otherwise make every
+// POST on the host, Cloudflare checks included, look like a submit.
 export function isSubmitRequest(method, url) {
-  return method === 'POST' && SUBMIT_URL.test(url) && !NOISE_URL.test(url);
+  const { pathname, search } = new URL(url);
+  const where = pathname + search;
+  return method === 'POST' && SUBMIT_URL.test(where) && !NOISE_URL.test(where);
 }
 
 // A 200 can still carry a refusal: Ashby answers its spam block with HTTP 200.
