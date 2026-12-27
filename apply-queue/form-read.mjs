@@ -25,8 +25,8 @@ await Promise.all(jobs.map(async ([id, url]) => {
   try {
     await p.goto(formUrl(url), { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
     await p.waitForTimeout(4000);
-    const apply = p.getByRole('link', { name: /^apply( now| for this job)?$/i })
-      .or(p.getByRole('button', { name: /^apply( now| for this job)?$/i }));
+    const apply = p.getByRole('link', { name: /^(apply( now| for this job| to this job)?|i.m interested)$/i })
+      .or(p.getByRole('button', { name: /^(apply( now| for this job| to this job)?|i.m interested)$/i }));
     if (!(await p.locator('input[type=email]').count()) && await apply.count()) {
       await apply.first().click().catch(() => {});
       await p.waitForTimeout(4000);

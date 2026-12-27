@@ -91,7 +91,9 @@ If `$mode` is `help`, `menu`, or `all`, or the user asks for "all commands" or "
 | `pipeline` | `pipeline` |
 | `capture` | `capture` |
 | `apply` | `apply` |
+| `apply-queue` | `apply-queue` |
 | `scan` | `scan` |
+| `auto` | `auto` |
 | `discover` | `discover` |
 | `triage` | `triage` |
 | `batch` | `batch` |
@@ -175,7 +177,7 @@ Show this menu by default:
 
 **What would you like to do?**
 - 🟠 **Evaluate a role** — paste a JD or URL, or run `/career-ops {JD}`.
-- 🟢 **Find new roles** — `/career-ops scan`.
+- 🟢 **Find new roles** — `/career-ops scan`, or `/career-ops auto` for the whole loop.
 - ⚪ **Work your pipeline** — `/career-ops pipeline` · `/career-ops tracker` · `/career-ops followup`.
 - ⚫ **Prepare for an interview** — `/career-ops interview-prep`.
 
@@ -261,7 +263,7 @@ Resolve `language.modes_dir` before applying the path shorthand below. With no s
 
 Read the resolved shared context (default `modes/_shared.md`) + `modes/_profile.md` (if exists) + `modes/_custom.md` (if exists) + the resolved selected mode file (default `modes/{mode}.md`). For an A-F evaluation, that selected file is the primary directory's evaluation mode; do not also load an evaluation file from a secondary directory.
 
-Applies to: `auto-pipeline`, `oferta`, `ofertas`, `pdf`, `text`, `contacto`, `gambit`, `apply`, `pipeline`, `scan`, `batch`
+Applies to: `auto-pipeline`, `oferta`, `ofertas`, `pdf`, `text`, `contacto`, `gambit`, `apply`, `apply-queue`, `auto`, `pipeline`, `scan`, `batch`
 
 Run `gambit` here, in the interactive session, never in a worker, even though its research is heavy: its Step 3 checkpoint shows the candidate the role theses and waits for their choice before any document is generated, and a worker cannot ask the candidate anything.
 

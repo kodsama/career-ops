@@ -354,6 +354,7 @@ All of them share one router, `.agents/skills/career-ops/SKILL.md`, and the same
 | Command | What it does |
 | --- | --- |
 | [`scan`](modes/scan.md) | Scan portals and discover new offers |
+| [`auto`](modes/auto.md) | Whole loop: discover boards, scan, evaluate, fill the Apply Queue |
 | [`discover`](modes/discover.md) | Resolve a list of company names to scannable ATS boards. Previews by default; adds them to `portals.yml` only with `--write` (zero-token) |
 | [`pipeline`](modes/pipeline.md) | Process pending URLs from the inbox (`data/pipeline.md`) |
 | [`capture`](modes/capture.md) | Record a posting in the inbox (plus its JD text when you have it) without evaluating it. For "save this for later" |
@@ -386,6 +387,7 @@ All of them share one router, `.agents/skills/career-ops/SKILL.md`, and the same
 | [`contacto`](modes/contacto.md) | Find the hiring manager, recruiter or a peer, and draft a LinkedIn message |
 | [`gambit`](modes/gambit.md) | Pitch a role a company has not posted: research an evidenced need, then draft the role, CV, cover letter and pitch. Draft-only: never sends |
 | [`apply`](modes/apply.md) | Live application assistant (Playwright from this checkout). Does not submit |
+| [`apply-queue`](modes/apply-queue.md) | Live Apply Queue page: Auto Apply from it (you submit), clicks synced to the tracker |
 
 **Interview**
 
