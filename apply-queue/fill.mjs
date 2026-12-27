@@ -54,6 +54,11 @@ async function selectLike(el, value, pick) {
 }
 
 async function step(s) {
+  if (s.kind === 'yesno') {
+    const entry = p.locator('[class*="fieldEntry"]').filter({ has: p.locator('label', { hasText: s.sel }) }).first();
+    await entry.getByRole('button', { name: new RegExp('^' + s.value + '$', 'i') }).click();
+    return 'ok';
+  }
   const el = loc(s.sel);
   if (s.kind === 'file') { await el.setInputFiles(s.value); await p.waitForTimeout(2000); return 'ok'; }
   if (s.kind === 'check') { await p.getByText(s.value, { exact: false }).first().click(); return 'ok'; }

@@ -70,6 +70,12 @@ await Promise.all(jobs.map(async ([id, url]) => {
           opts: e.tagName === 'SELECT' ? [...e.options].map(o => o.text.trim()).filter(Boolean).slice(0, 25) : group ? [labelOf(e)] : undefined,
         });
       });
+      // Ashby renders yes/no questions as two buttons over a hidden checkbox.
+      document.querySelectorAll('[class*="_yesno_"]').forEach(g => {
+        const entry = g.closest('[class*="fieldEntry"]') || g.parentElement;
+        const q = (entry.querySelector('label')?.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 300);
+        if (q) fields.push({ key: 'yesno:' + q.slice(0, 60), tag: 'button', type: 'yesno', q, req: /\*\s*$/.test(q), opts: ['Yes', 'No'] });
+      });
       const wall = /sign in|log in|create account/i.test(document.body.innerText.slice(0, 3000)) && !fields.some(x => x.type === 'email');
       return { title: document.title, url: location.href, fields, wall };
     });
