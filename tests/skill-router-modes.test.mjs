@@ -165,3 +165,13 @@ if (/`gambit`/.test(delegatedModes)) {
 } else {
   pass('gambit runs in the interactive session, so its Step 3 checkpoint reaches the candidate');
 }
+
+// argument-hint feeds the CLI's autocomplete for `/career-ops `. A mode routed
+// but missing here works when typed yet never shows up as a suggestion, which
+// is how `auto` and `apply-queue` went unseen.
+const unhinted = [...routeInputs.keys()].filter((input) => !argumentHint.includes(input));
+if (unhinted.length === 0) {
+  pass(`all ${routeInputs.size} routing-table inputs appear in argument-hint`);
+} else {
+  fail(`routing-table inputs missing from argument-hint (no autocomplete): ${unhinted.join(', ')}`);
+}
