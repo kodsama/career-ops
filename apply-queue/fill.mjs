@@ -8,7 +8,7 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import { freshLaunchOptions } from '../apply-scope.mjs';
-import { isSubmitRequest, responseStatus, acceptedSubmit, pageOutcome } from './forms.mjs';
+import { isSubmitRequest, responseStatus, acceptedSubmit, pageOutcome, openForm } from './forms.mjs';
 
 const [planPath, statusPath] = process.argv.slice(2);
 if (!planPath || !statusPath) {
@@ -89,6 +89,7 @@ const missingRequired = () => p.evaluate(() => [...document.querySelectorAll('in
 try {
   await p.goto(plan.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await p.waitForTimeout(2500);
+  await openForm(p);
   await p.waitForSelector('input[type=email],input[type=file]', { timeout: 30000, state: 'attached' });
   for (const s of plan.steps) {
     try { log.push([s.label, await step(s)]); }

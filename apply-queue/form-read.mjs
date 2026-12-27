@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import { freshLaunchOptions } from '../apply-scope.mjs';
-import { formUrl } from './forms.mjs';
+import { formUrl, openForm } from './forms.mjs';
 
 const [jobsPath, outDir] = process.argv.slice(2);
 if (!jobsPath || !outDir) {
@@ -25,12 +25,7 @@ await Promise.all(jobs.map(async ([id, url]) => {
   try {
     await p.goto(formUrl(url), { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
     await p.waitForTimeout(4000);
-    const apply = p.getByRole('link', { name: /^(apply( now| for this job| to this job)?|i.m interested)$/i })
-      .or(p.getByRole('button', { name: /^(apply( now| for this job| to this job)?|i.m interested)$/i }));
-    if (!(await p.locator('input[type=email]').count()) && await apply.count()) {
-      await apply.first().click().catch(() => {});
-      await p.waitForTimeout(4000);
-    }
+    await openForm(p);
     await p.waitForSelector('input[type=email],input[type=file]', { timeout: 15000, state: 'attached' }).catch(() => {});
     out = await p.evaluate(() => {
       const vis = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) || e.type === 'file';

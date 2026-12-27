@@ -2,7 +2,7 @@
 // answer either moves an unsent application to Applied or leaves a sent one failed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSubmitRequest, responseStatus, acceptedSubmit, pageOutcome, formUrl } from '../../apply-queue/forms.mjs';
+import { isSubmitRequest, responseStatus, acceptedSubmit, pageOutcome, formUrl, openForm } from '../../apply-queue/forms.mjs';
 
 test('counts ATS submit POSTs, not analytics or GETs', () => {
   assert.equal(isSubmitRequest('POST', 'https://boards-api.greenhouse.io/v1/boards/x/jobs/1/application'), true);
@@ -59,4 +59,29 @@ test('an ATS host named apply does not make every POST a submit', () => {
   assert.equal(isSubmitRequest('POST', 'https://apply.workable.com/cdn-cgi/challenge-platform/h/g/jsd/oneshot/17ee31ac63'), false);
   assert.equal(isSubmitRequest('POST', 'https://apply.workable.com/api/v1/jobs/ABC123/apply'), true);
   assert.equal(isSubmitRequest('POST', 'https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSubmitSingleApplicationFormAction'), true);
+});
+
+// A page stub: `emails` email inputs, and an Apply control that records clicks.
+const stubPage = (emails, hasApply) => {
+  const clicks = [];
+  const apply = { count: async () => (hasApply ? 1 : 0), first: () => ({ click: async () => clicks.push('apply') }) };
+  apply.or = () => apply;
+  return {
+    clicks,
+    getByRole: () => apply,
+    locator: () => ({ count: async () => emails }),
+    waitForTimeout: async () => {},
+  };
+};
+
+test('openForm clicks Apply when the form is hidden behind it', async () => {
+  const p = stubPage(0, true);
+  await openForm(p, 0);
+  assert.deepEqual(p.clicks, ['apply']);
+});
+
+test('openForm leaves a visible form alone', async () => {
+  const p = stubPage(1, true);
+  await openForm(p, 0);
+  assert.deepEqual(p.clicks, []);
 });
