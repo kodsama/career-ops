@@ -27,14 +27,16 @@ export async function runStep(p, s) {
     await entry.getByRole('button', { name: new RegExp('^' + s.value + '$', 'i') }).click();
     return 'ok';
   }
+  if (s.kind === 'check') { await p.getByText(s.value, { exact: false }).first().click(); return 'ok'; }
   const el = loc(p, s.sel);
   if (s.kind === 'file') { await el.setInputFiles(s.value); await p.waitForTimeout(2000); return 'ok'; }
-  if (s.kind === 'check') { await p.getByText(s.value, { exact: false }).first().click(); return 'ok'; }
   if (s.kind === 'click') { await el.click(); await p.waitForTimeout(1500); return 'ok'; }
   if (s.kind === 'listbox') {
     await el.click();
     await p.waitForTimeout(800);
     await p.locator('[role=option]').filter({ hasText: new RegExp(s.pick || s.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }).first().click();
+    // Workday re-renders the dropdown after a pick; a click on the next one fails until it settles.
+    await p.waitForTimeout(1000);
     return 'ok';
   }
   if (s.kind === 'radio') {
@@ -131,7 +133,12 @@ export const readFields = p => p.evaluate(() => {
     if (!vis(b) || b.closest('header,[data-automation-id="languageSelector"]') || /languageSelector/.test(b.getAttribute('data-automation-id') || '')) return;
     const id = b.id || b.getAttribute('data-automation-id') || '';
     const l = (b.id && document.querySelector('label[for="' + CSS.escape(b.id) + '"]')) || b.closest('[data-automation-id^="formField"]')?.querySelector('label');
-    fields.push({ key: 'list:' + id, tag: 'button', type: 'listbox', id: b.id, q: (l?.innerText || b.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 300), value: b.innerText.trim().slice(0, 80) });
+    // Workday questionnaires put the question in text beside the dropdown, with no label.
+    let q = (l?.innerText || '').trim();
+    for (let c = b.parentElement, k = 0; !q && c && k < 6; c = c.parentElement, k++) {
+      q = c.innerText.replace(b.innerText, '').replace(/\bRequired\b/g, '').trim();
+    }
+    fields.push({ key: 'list:' + id, tag: 'button', type: 'listbox', id: b.id, q: (q || b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').slice(0, 500), value: b.innerText.trim().slice(0, 80) });
   });
   const buttons = [...document.querySelectorAll('button,[role=button],input[type=submit]')]
     .filter(vis).map(b => (b.innerText || b.value || '').trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 40);

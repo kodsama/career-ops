@@ -10,7 +10,8 @@
 // The agent answers with <dir>/steps-<n>.json: { steps: [...fill.mjs steps], next, again }.
 // The session runs the steps, writes <dir>/done-<n>.json, and with next: true clicks
 // the page's forward button (Next, Save and Continue), never a Submit. A page is
-// sent again only when it changes, or when the agent asks with again: true.
+// sent again only when it changes, when the agent asks with again: true, or
+// when the agent writes <dir>/retry.json.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,6 +50,9 @@ try {
     // A password field means a sign-in or account page: the candidate's alone.
     const kind = read.password ? 'signin' : 'page';
     const sig = kind + '|' + read.url + '|' + read.heading + '|' + read.fields.map(f => f.key).join(',') + '|' + read.buttons.join(',');
+    // retry.json asks for the current page again, after a step the page ignored.
+    const retry = path.join(dir, 'retry.json');
+    if (sig === lastSig && fs.existsSync(retry)) { fs.renameSync(retry, retry + '.done'); lastSig = ''; }
     if (kind === 'signin' || sig === lastSig) {
       if (sig !== lastSig) write('state.json', { state: kind, n, url: read.url, heading: read.heading });
       lastSig = sig;
