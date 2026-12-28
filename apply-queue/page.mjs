@@ -43,6 +43,15 @@ export async function runStep(p, s) {
     return 'ok';
   }
   await el.scrollIntoViewIfNeeded();
+  // Native selects ignore typing: pick the option whose text matches.
+  if (await el.evaluate(e => e.tagName === 'SELECT')) {
+    const re = new RegExp(s.pick || '^\\s*' + s.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'i');
+    const label = (await el.locator('option').allInnerTexts()).find(t => re.test(t));
+    if (!label) return 'NO MATCH';
+    await el.selectOption({ label });
+    await p.waitForTimeout(500);
+    return 'ok: ' + label.trim().slice(0, 60);
+  }
   if ((await el.getAttribute('role')) === 'combobox' || s.kind === 'select') {
     const r = await selectLike(p, el, s.value, s.pick);
     return r ? 'ok: ' + r.slice(0, 60) : 'NO MATCH';
