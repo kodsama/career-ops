@@ -10,11 +10,14 @@ the queue end to end.
 | `page.html` | The page. Publish it as an artifact; it keeps rows in its database (`jobs`). |
 | `form-read.mjs` | Lists a form's fields so the agent can draft answers. Fills nothing. |
 | `fill.mjs` | Fills one form from a plan, leaves it open, records the outcome. Never clicks Submit. |
+| `session.mjs` | Fills a multi-page form behind the candidate's own account (Workday, iSolvedHire, Phenom) page by page. The candidate signs in; it never clicks Submit. |
+| `page.mjs` | Field reading and step filling shared by the three scripts above. |
 | `forms.mjs` | Pure helpers: form URLs and submit detection (`tests/apply-queue/`). |
 
 ```bash
 node apply-queue/form-read.mjs jobs.json out/        # [["042", "https://..."]] -> out/042.json
 node apply-queue/fill.mjs plan.json status.json      # status: filled -> submitted | rejected | closed | error
+node apply-queue/session.mjs <url> session/          # page-<n>.json out, steps-<n>.json in, state.json
 ```
 
 Your answers (`application_answers`), queue settings (`apply_queue`) and the

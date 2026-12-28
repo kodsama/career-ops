@@ -2,7 +2,7 @@
 // answer either moves an unsent application to Applied or leaves a sent one failed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSubmitRequest, responseStatus, acceptedSubmit, pageOutcome, formUrl, openForm, isWttj, wttjApplyTarget } from '../../apply-queue/forms.mjs';
+import { isSubmitRequest, responseStatus, acceptedSubmit, pageOutcome, formUrl, openForm, isWttj, wttjApplyTarget, isForwardButton, pageKind } from '../../apply-queue/forms.mjs';
 
 test('counts ATS submit POSTs, not analytics or GETs', () => {
   assert.equal(isSubmitRequest('POST', 'https://boards-api.greenhouse.io/v1/boards/x/jobs/1/application'), true);
@@ -99,4 +99,17 @@ test('a WTTJ Apply link to the employer ATS becomes the form to fill', () => {
 test('a WTTJ Apply link to its own sign-up needs the candidate account', () => {
   assert.equal(wttjApplyTarget(['https://www.welcometothejungle.com/en/companies/mayday/jobs/head-of-engineering_paris/signup?redirect=%2Fapply']), 'account');
   assert.equal(wttjApplyTarget([]), null);
+});
+
+test('session moves forward on Next and Save and Continue, never on Submit or Apply', () => {
+  for (const t of ['Next', 'Save and Continue', 'Continue', 'Suivant']) assert.equal(isForwardButton(t), true, t);
+  for (const t of ['Submit', 'Submit Application', 'Apply', 'Continue and submit', 'Send application']) assert.equal(isForwardButton(t), false, t);
+});
+
+test('a page with a password field is left to the candidate', () => {
+  const email = [{ type: 'email' }];
+  assert.equal(pageKind({ password: true, fields: email, buttons: ['Sign In'] }), 'signin');
+  assert.equal(pageKind({ password: false, fields: email, buttons: ['Save and Continue'] }), 'page');
+  assert.equal(pageKind({ password: false, fields: [], buttons: ['Back', 'Submit'] }), 'review');
+  assert.equal(pageKind({ password: false, fields: [], buttons: ['Autofill with Resume', 'Apply Manually'] }), 'wait');
 });

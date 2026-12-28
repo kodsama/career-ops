@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { freshLaunchOptions } from '../apply-scope.mjs';
 import { formUrl, openForm, isWttj, resolveWttj } from './forms.mjs';
+import { readFields } from './page.mjs';
 
 const [jobsPath, outDir] = process.argv.slice(2);
 if (!jobsPath || !outDir) {
@@ -38,58 +39,7 @@ const read = async ([id, url]) => {
       await p.waitForTimeout(4000);
       await openForm(p);
       await p.waitForSelector('input[type=email],input[type=file]', { timeout: 15000, state: 'attached' }).catch(() => {});
-      out = await p.evaluate(() => {
-        const vis = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) || e.type === 'file';
-        const labelOf = e => {
-          let l = e.id && document.querySelector('label[for="' + CSS.escape(e.id) + '"]');
-          if (!l && e.getAttribute('aria-labelledby')) l = document.getElementById(e.getAttribute('aria-labelledby').split(' ')[0]);
-          if (!l) l = e.closest('fieldset')?.querySelector('legend') || e.closest('label');
-          if (!l) {
-            let c = e.parentElement;
-            for (let k = 0; k < 4 && c; k++, c = c.parentElement) {
-              const x = c.querySelector('label,legend,[class*=label]');
-              if (x && !x.contains(e)) { l = x; break; }
-            }
-          }
-          return (l?.innerText || e.getAttribute('aria-label') || e.placeholder || e.name || '').trim().replace(/\s+/g, ' ').slice(0, 300);
-        };
-        // A group's question sits in a legend, or (Ashby, Lever) in text beside the
-        // options: the nearest ancestor with text beyond the option labels holds it.
-        const groupLabel = e => {
-          const legend = e.closest('fieldset')?.querySelector('legend');
-          if (legend) return legend.innerText.trim();
-          const opts = [...document.getElementsByName(e.name)].map(labelOf).sort((x, y) => y.length - x.length);
-          for (let c = e.parentElement, k = 0; c && k < 7; c = c.parentElement, k++) {
-            let t = c.innerText.replace(/\s+/g, ' ');
-            for (const o of opts) t = t.replace(o, '');
-            if (t.trim()) return t.trim().slice(0, 300);
-          }
-          return e.name;
-        };
-        const seen = new Set();
-        const fields = [];
-        document.querySelectorAll('input,textarea,select').forEach(e => {
-          if (e.type === 'hidden' || e.type === 'submit' || !vis(e) || /recaptcha/i.test(e.id + e.name)) return;
-          const group = (e.type === 'radio' || e.type === 'checkbox') ? groupLabel(e) : null;
-          const key = group ? 'g:' + (e.name || group) : (e.id || e.name || Math.random());
-          if (seen.has(key)) { if (group) fields.find(x => x.key === key).opts.push(labelOf(e)); return; }
-          seen.add(key);
-          fields.push({
-            key, tag: e.tagName.toLowerCase(), type: e.type, id: e.id, name: e.name,
-            q: group ? group.trim().replace(/\s+/g, ' ') : labelOf(e),
-            req: e.required || e.getAttribute('aria-required') === 'true' || /\*\s*$/.test(labelOf(e)),
-            opts: e.tagName === 'SELECT' ? [...e.options].map(o => o.text.trim()).filter(Boolean).slice(0, 25) : group ? [labelOf(e)] : undefined,
-          });
-        });
-        // Ashby renders yes/no questions as two buttons over a hidden checkbox.
-        document.querySelectorAll('[class*="_yesno_"]').forEach(g => {
-          const entry = g.closest('[class*="fieldEntry"]') || g.parentElement;
-          const q = (entry.querySelector('label')?.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 300);
-          if (q) fields.push({ key: 'yesno:' + q.slice(0, 60), tag: 'button', type: 'yesno', q, req: /\*\s*$/.test(q), opts: ['Yes', 'No'] });
-        });
-        const wall = /sign in|log in|create account/i.test(document.body.innerText.slice(0, 3000)) && !fields.some(x => x.type === 'email');
-        return { title: document.title, url: location.href, fields, wall };
-      });
+      out = await readFields(p);
       if (applyUrl) out.applyUrl = applyUrl;
     }
   } catch (e) {
