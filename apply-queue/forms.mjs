@@ -7,7 +7,7 @@ const NOISE_URL = /analytics|track|log|collect|recaptcha|talentwidgets|cdn-cgi/i
 // of a multi-step form, so only their confirmation page counts.
 const STEP_SAVE_URL = /\/applySubmit\b/i;
 const REFUSED_BODY = /"errors"\s*:\s*\[\s*\{|spam|couldn.t submit|"success"\s*:\s*false/i;
-const SUCCESS_TEXT = /application (was )?(successfully )?submitted|thank you for applying|thanks for applying|we.ve received your application|application received|thanks for your application|感謝您的申請|已收到/i;
+const SUCCESS_TEXT = /application (was )?(successfully )?submitted|thank you for applying|thanks for applying|we.ve received your application|application received|thanks for your application|you have successfully applied|感謝您的申請|已收到/i;
 const SUCCESS_URL = /confirmation|\/thank/i;
 const REFUSED_TEXT = /flagged as (possible )?spam|couldn.t submit|unable to submit/i;
 

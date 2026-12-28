@@ -44,6 +44,7 @@ test('a step save on a multi-step form is not a submission', () => {
 test('reads the outcome from the confirmation page', () => {
   assert.equal(pageOutcome('Thank you for applying to Acme!', 'https://x.com/jobs/1'), 'submitted');
   assert.equal(pageOutcome('', 'https://x.com/jobs/1/applications/abc/thanks/'), 'submitted');
+  assert.equal(pageOutcome('Alexandre, you have successfully applied for: GMA CTO', 'https://careers.hpe.com/us/en/apply?step=5'), 'submitted');
   assert.equal(pageOutcome('Your application was flagged as possible spam', 'https://x.com'), 'rejected');
   assert.equal(pageOutcome('First name * Last name *', 'https://x.com/apply'), null);
 });
