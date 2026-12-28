@@ -5,16 +5,17 @@
 // Never clicks Submit: the last page stays in front for the candidate.
 //
 // Usage: node apply-queue/session.mjs <url> <session-dir>
-// The session writes <dir>/state.json ({ state: signin|wait|page|review|submitted|closed|error, n })
-// and, for each page with fields, <dir>/page-<n>.json (fields as form-read lists them).
-// The agent answers with <dir>/steps-<n>.json: { steps: [...fill.mjs steps], next: true|false }.
-// The session fills them, writes <dir>/done-<n>.json, and with next: true clicks
-// the page's forward button (Next, Save and Continue), never a Submit.
+// The session writes <dir>/state.json ({ state: signin|page|submitted|closed|error, n })
+// and, for each new page, <dir>/page-<n>.json (fields as form-read lists them, plus buttons).
+// The agent answers with <dir>/steps-<n>.json: { steps: [...fill.mjs steps], next, again }.
+// The session runs the steps, writes <dir>/done-<n>.json, and with next: true clicks
+// the page's forward button (Next, Save and Continue), never a Submit. A page is
+// sent again only when it changes, or when the agent asks with again: true.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import { freshLaunchOptions } from '../apply-scope.mjs';
-import { openForm, pageOutcome, isForwardButton, pageKind } from './forms.mjs';
+import { openForm, pageOutcome, isForwardButton } from './forms.mjs';
 import { readFields, runStep, missingRequired } from './page.mjs';
 
 const [url, dir] = process.argv.slice(2);
@@ -45,10 +46,11 @@ try {
     if (outcome) { write('state.json', { state: outcome, url: p.url() }); break; }
     const read = await readFields(p).catch(() => null);
     if (!read) { await sleep(2000); continue; }
-    const kind = pageKind(read);
-    const sig = kind + '|' + read.url + '|' + read.heading + '|' + read.fields.map(f => f.key).join(',');
-    if (kind !== 'page' || sig === lastSig) {
-      if (sig !== lastSig) write('state.json', { state: kind, n, url: read.url, heading: read.heading, buttons: read.buttons });
+    // A password field means a sign-in or account page: the candidate's alone.
+    const kind = read.password ? 'signin' : 'page';
+    const sig = kind + '|' + read.url + '|' + read.heading + '|' + read.fields.map(f => f.key).join(',') + '|' + read.buttons.join(',');
+    if (kind === 'signin' || sig === lastSig) {
+      if (sig !== lastSig) write('state.json', { state: kind, n, url: read.url, heading: read.heading });
       lastSig = sig;
       await sleep(2000);
       continue;
@@ -78,8 +80,7 @@ try {
       await p.waitForTimeout(3000);
     }
     write('done-' + n + '.json', { n, log, missing, moved });
-    // A page that did not change is read again as a new page, so the agent sees what is still wrong.
-    if (!moved) lastSig = '';
+    if (plan.again) lastSig = '';
   }
   await p.bringToFront();
   while (Date.now() < deadline) {

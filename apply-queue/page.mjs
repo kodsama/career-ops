@@ -119,7 +119,7 @@ export const readFields = p => p.evaluate(() => {
   });
   // Workday renders dropdowns as buttons, not selects.
   document.querySelectorAll('button[aria-haspopup="listbox"]').forEach(b => {
-    if (!vis(b)) return;
+    if (!vis(b) || b.closest('header,[data-automation-id="languageSelector"]') || /languageSelector/.test(b.getAttribute('data-automation-id') || '')) return;
     const id = b.id || b.getAttribute('data-automation-id') || '';
     const l = (b.id && document.querySelector('label[for="' + CSS.escape(b.id) + '"]')) || b.closest('[data-automation-id^="formField"]')?.querySelector('label');
     fields.push({ key: 'list:' + id, tag: 'button', type: 'listbox', id: b.id, q: (l?.innerText || b.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 300), value: b.innerText.trim().slice(0, 80) });

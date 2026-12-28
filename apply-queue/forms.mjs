@@ -79,14 +79,3 @@ export async function openForm(p, wait = 4000) {
 const FORWARD = /^\s*(save and continue|save & continue|continue|next|next step|weiter|suivant|continuer)\s*$/i;
 const FINAL = /submit|send|envoyer|soumettre|apply/i;
 export const isForwardButton = text => FORWARD.test(text) && !FINAL.test(text);
-
-// A page with a password field is a sign-in or account page: the candidate
-// fills it, never the agent. A page whose only way on is Submit is the end.
-export function pageKind({ password, fields, buttons }) {
-  if (password) return 'signin';
-  const forward = buttons.some(isForwardButton);
-  const final = buttons.some(b => /^\s*submit( application)?\s*$/i.test(b));
-  if (fields.length) return 'page';
-  if (final && !forward) return 'review';
-  return 'wait';
-}
