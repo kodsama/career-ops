@@ -44,10 +44,28 @@ export function formUrl(url) {
   return url;
 }
 
+// Welcome to the Jungle job pages refuse headless browsers (CloudFront 403).
+// Their Apply link goes either to the employer's own ATS, which is then the
+// form to read and fill, or to a WTTJ sign-up, which needs the candidate's
+// own WTTJ account.
+export const isWttj = url => /(^|\.)welcometothejungle\.com$/.test(new URL(url).hostname);
+
+export function wttjApplyTarget(hrefs) {
+  const employer = hrefs.find(h => { try { return /^https?:$/.test(new URL(h).protocol) && !isWttj(h); } catch { return false; } });
+  if (employer) return employer;
+  return hrefs.length ? 'account' : null;
+}
+
+export async function resolveWttj(p) {
+  await p.locator('a').filter({ hasText: APPLY }).first().waitFor({ timeout: 15000 }).catch(() => {});
+  const hrefs = await p.locator('a').filter({ hasText: APPLY }).evaluateAll(as => as.map(a => a.href)).catch(() => []);
+  return wttjApplyTarget(hrefs);
+}
+
 // Some boards (BambooHR, Teamtailor) show the form only after an Apply click.
 // Reading and filling must open it the same way, or a form the read found
 // never appears for the fill.
-const APPLY = /^(apply( now| for this job| to this job)?|i.m interested)$/i;
+const APPLY = /^\s*(apply( now| for this job| to this job)?|i.m interested|postuler|candidater)\s*$/i;
 export async function openForm(p, wait = 4000) {
   const apply = p.getByRole('link', { name: APPLY }).or(p.getByRole('button', { name: APPLY }));
   if (!(await p.locator('input[type=email]').count()) && await apply.count()) {

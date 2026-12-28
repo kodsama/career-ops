@@ -2,7 +2,7 @@
 // answer either moves an unsent application to Applied or leaves a sent one failed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSubmitRequest, responseStatus, acceptedSubmit, pageOutcome, formUrl, openForm } from '../../apply-queue/forms.mjs';
+import { isSubmitRequest, responseStatus, acceptedSubmit, pageOutcome, formUrl, openForm, isWttj, wttjApplyTarget } from '../../apply-queue/forms.mjs';
 
 test('counts ATS submit POSTs, not analytics or GETs', () => {
   assert.equal(isSubmitRequest('POST', 'https://boards-api.greenhouse.io/v1/boards/x/jobs/1/application'), true);
@@ -84,4 +84,19 @@ test('openForm leaves a visible form alone', async () => {
   const p = stubPage(1, true);
   await openForm(p, 0);
   assert.deepEqual(p.clicks, []);
+});
+
+test('recognises Welcome to the Jungle job pages', () => {
+  assert.equal(isWttj('https://www.welcometothejungle.com/en/companies/payplug/jobs/director-of-technology_paris'), true);
+  assert.equal(isWttj('https://payplug.teamtailor.com/jobs/8211754-director-of-technology'), false);
+});
+
+test('a WTTJ Apply link to the employer ATS becomes the form to fill', () => {
+  assert.equal(wttjApplyTarget(['https://payplug.teamtailor.com/jobs/8211754-director-of-technology']),
+    'https://payplug.teamtailor.com/jobs/8211754-director-of-technology');
+});
+
+test('a WTTJ Apply link to its own sign-up needs the candidate account', () => {
+  assert.equal(wttjApplyTarget(['https://www.welcometothejungle.com/en/companies/mayday/jobs/head-of-engineering_paris/signup?redirect=%2Fapply']), 'account');
+  assert.equal(wttjApplyTarget([]), null);
 });
