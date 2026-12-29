@@ -30,6 +30,8 @@ body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font
 header { display: grid; gap: 6px; }
 h1 { font-family: var(--f-display); font-size: 30px; font-weight: 700; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
 .sub { color: var(--muted); margin: 0; max-width: 65ch; }
+.title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+#runState { font-size: 13px; color: var(--muted); }
 .strip { display: flex; flex-wrap: wrap; gap: 10px 24px; font-family: var(--f-mono); font-size: 13px; color: var(--muted); }
 .strip b { color: var(--fg); font-weight: 500; font-variant-numeric: tabular-nums; }
 .note { font-size: 13px; color: var(--warn); }
@@ -127,7 +129,7 @@ details .list { margin-top: 10px; }
 <div class="wrap">
   <div class="undo" id="undo" role="status" hidden><span id="undoMsg"></span><button type="button" id="undoBtn">Undo</button><button type="button" id="redoBtn" hidden>Redo</button><button type="button" id="recopyBtn" hidden>Copy again</button><button type="button" class="x" id="undoClose" aria-label="Dismiss and clear the history">Dismiss</button><div class="hist" id="hist" hidden></div></div>
   <header>
-    <h1>Apply Queue</h1>
+    <div class="title"><h1>Apply Queue</h1><button type="button" id="runBtn">Run pipeline</button><span id="runState" role="status"></span></div>
     <p class="sub">Roles worth applying for, sorted by grade, highest first; roles not yet graded come last. Equal grades follow your location tiers. Mark each one Applied or Discarded; Claude reads your choices back into the tracker. Manual Apply opens the posting and marks it applied. Auto Apply queues a role for Claude to fill the application form; tell Claude "run auto-apply" and it fills each queued form, then stops before Submit for you to review.</p>
     <div class="strip" id="strip"><span>Loading roles…</span></div>
     <div class="note" id="note" hidden></div>
@@ -527,7 +529,29 @@ details .list { margin-top: 10px; }
     document.getElementById("copyAll").textContent = "Copy " + n + " selected row" + (n === 1 ? "" : "s");
   }
   toEl.value = today();
+  // Claude watches jobs/_meta.pipelineState and runs `career-ops auto` on "requested".
+  // A request nobody picked up within 10 minutes means Claude's session is closed.
+  function renderRun() {
+    const btn = document.getElementById("runBtn"), out = document.getElementById("runState");
+    const st = meta && meta.pipelineState, at = meta && meta.pipelineAt, note = meta && meta.pipelineNote;
+    const when = at ? new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+    const stale = st === "requested" && at && Date.now() - Date.parse(at) > 10 * 60 * 1000;
+    btn.disabled = (st === "requested" && !stale) || st === "running";
+    btn.textContent = st === "running" ? "Running…" : st === "requested" && !stale ? "Queued" : "Run pipeline";
+    out.textContent = stale ? "Not picked up yet: Claude runs it only while its session is open."
+      : st === "requested" ? "Claude starts it at its next check, within 2 minutes."
+      : st === "running" ? "Scanning and grading since " + when + ". New roles appear below as they are graded."
+      : st === "done" ? "Last run " + when + (note ? ": " + note : ".")
+      : st === "failed" ? "Last run " + when + " failed" + (note ? ": " + note : ".") : "";
+  }
+  setInterval(renderRun, 60000);
+  document.getElementById("runBtn").addEventListener("click", async () => {
+    if (!db) { showNote("Sign in to claude.ai to run the pipeline."); return; }
+    try { await writeMeta({ pipelineState: "requested", pipelineAt: new Date().toISOString(), pipelineNote: DEL }); }
+    catch (e) { saveError(e, "Starting the pipeline"); }
+  });
   function applyMeta() {
+    renderRun();
     const last = meta && meta.lastCopiedOn;
     document.getElementById("lastCopy").textContent = last ? "Last copied " + last + (meta.lastRange ? " (rows " + meta.lastRange + ")" : "") + "." : "Not copied yet: the range starts at your first application.";
     if (datesTouched) { renderSheet(); return; }
