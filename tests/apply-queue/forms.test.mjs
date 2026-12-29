@@ -6,6 +6,10 @@ import { isSubmitRequest, responseStatus, acceptedSubmit, pageOutcome, formUrl, 
 
 test('counts ATS submit POSTs, not analytics or GETs', () => {
   assert.equal(isSubmitRequest('POST', 'https://boards-api.greenhouse.io/v1/boards/x/jobs/1/application'), true);
+  assert.equal(isSubmitRequest('POST', 'https://job-boards.greenhouse.io/comparaja/jobs/8239233003'), true);
+  assert.equal(isSubmitRequest('POST', 'https://job-boards.greenhouse.io/comparaja/jobs/8239233003?_data=routes'), true);
+  assert.equal(isSubmitRequest('GET', 'https://job-boards.greenhouse.io/comparaja/jobs/8239233003'), false);
+  assert.equal(isSubmitRequest('POST', 'https://api-geocode-earth-proxy.greenhouse.io/v1/autocomplete'), false);
   assert.equal(isSubmitRequest('POST', 'https://careers.airmee.com/applications'), true);
   assert.equal(isSubmitRequest('GET', 'https://careers.airmee.com/applications'), false);
   assert.equal(isSubmitRequest('POST', 'https://x.com/analytics/apply-click'), false);

@@ -3,6 +3,9 @@
 
 const SUBMIT_URL = /application|submit|apply/i;
 const NOISE_URL = /analytics|track|log|collect|recaptcha|talentwidgets|cdn-cgi/i;
+// job-boards.greenhouse.io posts the form back to the posting itself,
+// /{board}/jobs/{id}, with no submit word in the path.
+const GREENHOUSE_POST = /^https:\/\/job-boards(\.eu)?\.greenhouse\.io\/[^/]+\/jobs\/\d+\/?(\?|$)/i;
 // Phenom career sites (careers.<company>.com/.../applySubmit) post on every step
 // of a multi-step form, so only their confirmation page counts.
 const STEP_SAVE_URL = /\/applySubmit\b/i;
@@ -16,7 +19,7 @@ const REFUSED_TEXT = /flagged as (possible )?spam|couldn.t submit|unable to subm
 export function isSubmitRequest(method, url) {
   const { pathname, search } = new URL(url);
   const where = pathname + search;
-  return method === 'POST' && SUBMIT_URL.test(where) && !NOISE_URL.test(where);
+  return method === 'POST' && (GREENHOUSE_POST.test(url) || SUBMIT_URL.test(where) && !NOISE_URL.test(where));
 }
 
 // A 200 can still carry a refusal: Ashby answers its spam block with HTTP 200.
