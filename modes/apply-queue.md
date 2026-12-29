@@ -107,7 +107,7 @@ When a form offers a cover letter, write one in the format `application_answers.
 
 ## Watcher
 
-To pick up clicks without being asked, schedule a recurring prompt in the session (every 2 minutes; `/loop` or the CLI's cron tool):
+To pick up clicks without being asked, schedule a recurring prompt in the session (every 10 minutes; `/loop` or the CLI's cron tool):
 
 > Apply Queue watcher (silent unless something changed). List the Apply Queue db (`apply_queue.db_slug`, collection `jobs`). Handle open rows with `autoApply` requested or approved, and rows with `syncPending`, per `modes/apply-queue.md`. Skip rows already being processed. If nothing needs doing, say nothing.
 

@@ -32,9 +32,14 @@ h1 { font-family: var(--f-display); font-size: 30px; font-weight: 700; margin: 0
 .sub { color: var(--muted); margin: 0; max-width: 65ch; }
 .title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
 #runState { font-size: 13px; color: var(--muted); }
-.toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 13px; }
-.toggles label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.toggles input { width: 16px; height: 16px; accent-color: var(--fg); }
+.toggles { display: contents; font-size: 13px; }
+.toggles label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+.toggles input { appearance: none; -webkit-appearance: none; margin: 0; flex: none; position: relative; width: 34px; height: 20px; border-radius: 10px; background: var(--line); cursor: pointer; transition: background .15s; }
+.toggles input::before { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
+.toggles input:checked { background: var(--ok); }
+.toggles input:checked::before { transform: translateX(14px); }
+.toggles input:disabled { opacity: .5; cursor: default; }
+.toggles input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #aaToday { color: var(--muted); font-variant-numeric: tabular-nums; }
 .strip { display: flex; flex-wrap: wrap; gap: 10px 24px; font-family: var(--f-mono); font-size: 13px; color: var(--muted); }
 .strip b { color: var(--fg); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -133,8 +138,7 @@ details .list { margin-top: 10px; }
 <div class="wrap">
   <div class="undo" id="undo" role="status" hidden><span id="undoMsg"></span><button type="button" id="undoBtn">Undo</button><button type="button" id="redoBtn" hidden>Redo</button><button type="button" id="recopyBtn" hidden>Copy again</button><button type="button" class="x" id="undoClose" aria-label="Dismiss and clear the history">Dismiss</button><div class="hist" id="hist" hidden></div></div>
   <header>
-    <div class="title"><h1>Apply Queue</h1><button type="button" id="runBtn">Run pipeline</button><span id="runState" role="status"></span></div>
-    <div class="toggles"><label title="Claude runs the pipeline once a day and adds new roles here"><input type="checkbox" id="tgUpdate" disabled> Daily update</label><label title="Claude fills the form for each new role graded 4.0 or higher without asking you to review the answers. It stops before Submit."><input type="checkbox" id="tgApply" disabled> Auto Apply without review</label><span id="aaToday" role="status"></span></div>
+    <div class="title"><h1>Apply Queue</h1><button type="button" id="runBtn">Run pipeline</button><span class="toggles"><label title="Claude runs the pipeline once a day and adds new roles here"><input type="checkbox" role="switch" id="tgUpdate" disabled> Daily update</label><label title="Claude fills the form for each new role graded 4.0 or higher without asking you to review the answers. It stops before Submit."><input type="checkbox" role="switch" id="tgApply" disabled> Auto Apply without review</label></span><span id="runState" role="status"></span><span id="aaToday" role="status"></span></div>
     <p class="sub">Roles worth applying for, sorted by grade, highest first; roles not yet graded come last. Equal grades follow your location tiers. Mark each one Applied or Discarded; Claude reads your choices back into the tracker. Manual Apply opens the posting and marks it applied. Auto Apply queues a role for Claude to fill the application form; tell Claude "run auto-apply" and it fills each queued form, then stops before Submit for you to review.</p>
     <div class="strip" id="strip"><span>Loading roles…</span></div>
     <div class="note" id="note" hidden></div>
@@ -535,16 +539,16 @@ details .list { margin-top: 10px; }
   }
   toEl.value = today();
   // Claude watches jobs/_meta.pipelineState and runs `career-ops auto` on "requested".
-  // A request nobody picked up within 10 minutes means Claude's session is closed.
+  // Claude checks every 10 minutes; a request nobody picked up within 25 means its session is closed.
   function renderRun() {
     const btn = document.getElementById("runBtn"), out = document.getElementById("runState");
     const st = meta && meta.pipelineState, at = meta && meta.pipelineAt, note = meta && meta.pipelineNote;
     const when = at ? new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
-    const stale = st === "requested" && at && Date.now() - Date.parse(at) > 10 * 60 * 1000;
+    const stale = st === "requested" && at && Date.now() - Date.parse(at) > 25 * 60 * 1000;
     btn.disabled = (st === "requested" && !stale) || st === "running";
     btn.textContent = st === "running" ? "Running…" : st === "requested" && !stale ? "Queued" : "Run pipeline";
     out.textContent = stale ? "Not picked up yet: Claude runs it only while its session is open."
-      : st === "requested" ? "Claude starts it at its next check, within 2 minutes."
+      : st === "requested" ? "Claude starts it at its next check, within 10 minutes."
       : st === "running" ? "Scanning and grading since " + when + ". New roles appear below as they are graded."
       : st === "done" ? "Last run " + when + (note ? ": " + note : ".")
       : st === "failed" ? "Last run " + when + " failed" + (note ? ": " + note : ".") : "";
