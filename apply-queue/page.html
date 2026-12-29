@@ -88,6 +88,8 @@ details .list { margin-top: 10px; }
 .undo span { flex: 1 1 200px; min-width: 0; }
 .undo button { background: var(--bg); color: var(--fg); border-color: var(--bg); }
 .undo button.x { background: transparent; color: var(--bg); border-color: transparent; }
+.undo button:disabled { opacity: .5; }
+.sheet .cpd { font-family: var(--f-mono); font-size: 10px; color: var(--muted); margin-left: 4px; }
 .dform { grid-column: 1 / -1; display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
 .dq { font-weight: 600; font-size: 14px; }
 .kinds { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
@@ -121,7 +123,7 @@ details .list { margin-top: 10px; }
 </style>
 
 <div class="wrap">
-  <div class="undo" id="undo" role="status" hidden><span id="undoMsg"></span><button type="button" id="undoBtn">Revert</button><button type="button" class="x" id="undoClose" aria-label="Dismiss">Dismiss</button></div>
+  <div class="undo" id="undo" role="status" hidden><span id="undoMsg"></span><button type="button" id="undoBtn">Undo</button><button type="button" id="redoBtn" hidden>Redo</button><button type="button" id="recopyBtn" hidden>Copy again</button><button type="button" class="x" id="undoClose" aria-label="Dismiss">Dismiss</button></div>
   <header>
     <h1>Apply Queue</h1>
     <p class="sub">Roles worth applying for, sorted by grade, highest first; roles not yet graded come last. Equal grades follow your location tiers. Mark each one Applied or Discarded; Claude reads your choices back into the tracker. Manual Apply opens the posting and marks it applied. Auto Apply queues a role for Claude to fill the application form; tell Claude "run auto-apply" and it fills each queued form, then stops before Submit for you to review.</p>
@@ -154,7 +156,7 @@ details .list { margin-top: 10px; }
     </div>
     <div class="sheetwrap"><table class="sheet" id="sheet" aria-label="Spreadsheet rows in the date range"></table></div>
     <p class="hint" id="lastCopy" style="margin:6px 0 0"></p>
-    <p class="hint" id="copyHint" style="margin:2px 0 0">Columns: Application, Company, Position, Source, Status, Country, Link, Contact, Contact 2, Contact 3, Note, Year.</p>
+    <p class="hint" id="copyHint" style="margin:2px 0 0">Rows you already copied stay unticked, even from the same day; change the dates to tick every row in the range again. Columns: Application, Company, Position, Source, Status, Country, Link, Contact, Contact 2, Contact 3, Note, Year.</p>
     <textarea class="tsv" id="tsvBox" rows="3" hidden readonly aria-label="Spreadsheet rows to copy"></textarea>
 
     <div class="list done" id="applied"></div>
@@ -361,35 +363,77 @@ details .list { margin-top: 10px; }
     if (aaN("failed")) { const s = el("span"); s.appendChild(el("b", "badn", String(aaN("failed")))); s.appendChild(document.createTextNode(" Auto Apply failed")); strip.appendChild(s); }
   }
 
-  async function setStatus(id, patch) {
-    if (!db || busy.has(id)) return;
-    busy.add(id); render();
+  async function writeDoc(id, patch) {
     const row = rows.find(r => r.id === id);
     const next = Object.assign({}, row ? row.data : {}, patch, { updatedAt: new Date().toISOString() });
     Object.keys(next).forEach(k => { if (next[k] === DEL || next[k] === null || next[k] === undefined || next[k] === "") delete next[k]; });
+    await db.doc("jobs/" + id).set(next);
+  }
+  async function writeMeta(vals) {
+    const next = Object.assign({}, meta, vals, { updatedAt: new Date().toISOString() });
+    Object.keys(next).forEach(k => { if (next[k] === DEL || next[k] === undefined) delete next[k]; });
+    await db.doc("jobs/_meta").set(next);
+  }
+  function saveError(e, what) { showNote(e && e.code === "invalid_argument" ? "This account can't change the queue. Open the page signed in to claude.ai with the account that owns it." : (what || "That change") + " didn't save (" + (e && (e.code || e.message) || "unknown error") + "). Reload the page and try again."); }
+  function describe(d, patch) {
+    const who = d.company || "Role";
+    if (patch.status === "applied") return who + " marked applied.";
+    if (patch.status === "discarded") return who + " discarded.";
+    if (patch.status === "open") return who + " moved back to To apply.";
+    if (patch.autoApply === "requested") return "Auto Apply queued for " + who + ".";
+    if (patch.autoApply === "approved") return who + ": answers approved.";
+    if (patch.autoApply === DEL) return "Auto Apply cancelled for " + who + ".";
+    return who + " updated.";
+  }
+  async function setStatus(id, patch) {
+    if (!db || busy.has(id)) return;
+    busy.add(id); render();
+    const row = rows.find(r => r.id === id), prev = row ? row.data : {};
+    const back = {}; Object.keys(patch).forEach(k => { back[k] = k in prev ? prev[k] : DEL; });
     try {
-      await db.doc("jobs/" + id).set(next);
-      if (row && patch.status && patch.status !== "open") showUndo(id, row.data, (row.data.company || "Role") + (patch.status === "applied" ? " marked applied, posting opened." : " discarded."));
-      else if (lastUndo && lastUndo.id === id) hideUndo();
+      await writeDoc(id, patch);
+      undoStack.push({ kind: "status", id, patch, back, msg: describe(prev, patch) });
+      redoStack.length = 0; showBar();
     }
-    catch (e) { showNote(e && e.code === "invalid_argument" ? "This account can't change the queue. Open the page signed in to claude.ai with the account that owns it." : "That change didn't save (" + (e && (e.code || e.message) || "unknown error") + "). Reload the page and try again."); }
+    catch (e) { saveError(e); }
     finally { busy.delete(id); render(); }
   }
 
-  let lastUndo = null;
-  function showUndo(id, prev, msg) { lastUndo = { id, prev: Object.assign({}, prev) }; document.getElementById("undoMsg").textContent = msg + " Didn't apply?"; document.getElementById("undo").hidden = false; }
-  function hideUndo() { lastUndo = null; document.getElementById("undo").hidden = true; }
-  document.getElementById("undoClose").addEventListener("click", hideUndo);
-  document.getElementById("undoBtn").addEventListener("click", async () => {
-    if (!lastUndo || !db) return;
-    const { id, prev } = lastUndo; hideUndo();
-    const back = Object.assign({}, prev, { status: "open", updatedAt: new Date().toISOString() });
-    delete back.appliedAt; delete back.discardType; delete back.discardReason; delete back.discardNote;
-    busy.add(id); render();
-    try { await db.doc("jobs/" + id).set(back); }
-    catch (e) { showNote("Revert didn't save (" + (e && (e.code || e.message) || "unknown error") + "). Use Move back in the Applied list."); }
-    finally { busy.delete(id); render(); }
-  });
+  // Undo and redo walk a session-long history of page actions, newest first.
+  // Each status step restores only the fields its action changed, so later
+  // edits by Claude to other fields of the same row survive an undo.
+  const undoStack = [], redoStack = [];
+  const bar = document.getElementById("undo"), undoBtn = document.getElementById("undoBtn"), redoBtn = document.getElementById("redoBtn"), recopyBtn = document.getElementById("recopyBtn");
+  function showBar(msg) {
+    const top = undoStack[undoStack.length - 1];
+    if (!top && !redoStack.length) { bar.hidden = true; return; }
+    document.getElementById("undoMsg").textContent = msg || top.msg;
+    undoBtn.disabled = !top;
+    undoBtn.textContent = undoStack.length > 1 ? "Undo (" + undoStack.length + ")" : "Undo";
+    redoBtn.hidden = !redoStack.length;
+    redoBtn.textContent = redoStack.length > 1 ? "Redo (" + redoStack.length + ")" : "Redo";
+    recopyBtn.hidden = !(top && top.kind === "copy");
+    bar.hidden = false;
+  }
+  let stepping = false;
+  async function step(from, to, forward) {
+    if (!db || stepping || !from.length) return;
+    const s = from[from.length - 1];
+    if (s.kind === "status" && busy.has(s.id)) return;
+    stepping = true; from.pop();
+    if (s.kind === "status") { busy.add(s.id); render(); }
+    try {
+      if (s.kind === "copy") await writeMeta(forward ? s.after : s.before);
+      else await writeDoc(s.id, forward ? s.patch : s.back);
+      to.push(s); showBar((forward ? "Redone: " : "Undone: ") + s.msg);
+    }
+    catch (e) { from.push(s); saveError(e, forward ? "Redo" : "Undo"); }
+    finally { stepping = false; if (s.kind === "status") busy.delete(s.id); render(); }
+  }
+  undoBtn.addEventListener("click", () => step(undoStack, redoStack, false));
+  redoBtn.addEventListener("click", () => step(redoStack, undoStack, true));
+  recopyBtn.addEventListener("click", () => { const top = undoStack[undoStack.length - 1]; if (top && top.kind === "copy") copyText(top.text, document.getElementById("tsvBox")); });
+  document.getElementById("undoClose").addEventListener("click", () => { bar.hidden = true; });
 
   function showNote(msg) { const n = document.getElementById("note"); n.textContent = msg; n.hidden = !msg; }
 
@@ -416,30 +460,40 @@ details .list { margin-top: 10px; }
 
   const fromEl = document.getElementById("fromDate"), toEl = document.getElementById("toDate");
   let datesTouched = false;
-  [fromEl, toEl].forEach(i => i.addEventListener("input", () => { datesTouched = true; renderSheet(); }));
-  const unchecked = new Set();
+  // Ticks the candidate set by hand; any row without one is ticked unless it
+  // was copied before. Changing the dates clears them: every row in the new
+  // range is ticked, copied or not.
+  const pick = new Map();
+  [fromEl, toEl].forEach(i => i.addEventListener("input", () => { datesTouched = true; pick.clear(); renderSheet(); }));
+  function copiedSet() {
+    if (meta && Array.isArray(meta.copiedIds)) return new Set(meta.copiedIds);
+    // Before copiedIds existed: rows applied by the last copy were in it.
+    const last = meta && meta.lastCopiedOn, at = String(meta && meta.updatedAt || "");
+    return new Set(last ? appliedRows.filter(r => appliedOn(r.data) <= last && String(r.data.updatedAt || "") <= at).map(r => r.id) : []);
+  }
+  function isOn(r, copied) { return pick.has(r.id) ? pick.get(r.id) : datesTouched || !copied.has(r.id); }
   function inRange() {
     const from = fromEl.value || "0000-00-00", to = toEl.value || "9999-12-31";
     return appliedRows.filter(r => { const d = appliedOn(r.data); return d >= from && d <= to; }).sort((a, b) => appliedOn(a.data).localeCompare(appliedOn(b.data)));
   }
   function renderSheet() {
     const t = document.getElementById("sheet"); t.replaceChildren();
-    const list = inRange();
+    const list = inRange(), copied = copiedSet();
     const head = el("tr");
     const allBox = el("input"); allBox.type = "checkbox"; allBox.id = "sheetAll"; allBox.setAttribute("aria-label", "Select all rows");
-    allBox.checked = list.length > 0 && list.every(r => !unchecked.has(r.id));
-    allBox.addEventListener("change", () => { list.forEach(r => allBox.checked ? unchecked.delete(r.id) : unchecked.add(r.id)); renderSheet(); });
+    allBox.checked = list.length > 0 && list.every(r => isOn(r, copied));
+    allBox.addEventListener("change", () => { list.forEach(r => pick.set(r.id, allBox.checked)); renderSheet(); });
     const th0 = el("th"); th0.appendChild(allBox); head.appendChild(th0);
     ["Application", "Company", "Position", "Source", "Country", "Link", "Note"].forEach(h => head.appendChild(el("th", null, h)));
     const thead = el("thead"); thead.appendChild(head); t.appendChild(thead);
     const tb = el("tbody");
     if (!list.length) { const tr = el("tr"); const td = el("td", "hint", "No applications in this date range."); td.colSpan = 8; tr.appendChild(td); tb.appendChild(tr); }
     list.forEach(r => {
-      const d = r.data, on = !unchecked.has(r.id);
+      const d = r.data, on = isOn(r, copied);
       const tr = el("tr", on ? null : "off");
       const cb = el("input"); cb.type = "checkbox"; cb.checked = on; cb.id = "row-" + r.id; cb.setAttribute("aria-label", "Include " + (d.company || "row"));
-      cb.addEventListener("change", () => { cb.checked ? unchecked.delete(r.id) : unchecked.add(r.id); renderSheet(); });
-      const td0 = el("td"); td0.appendChild(cb); tr.appendChild(td0);
+      cb.addEventListener("change", () => { pick.set(r.id, cb.checked); renderSheet(); });
+      const td0 = el("td"); td0.appendChild(cb); if (copied.has(r.id)) td0.appendChild(el("span", "cpd", "copied")); tr.appendChild(td0);
       const cells = sheetRow(d).split("\t");
       [cells[0], cells[1], cells[2], cells[3], cells[5]].forEach(v => tr.appendChild(el("td", null, v)));
       const tl = el("td"); const u = safeUrl(d.url); if (u) { const a = el("a", null, "Open"); a.href = u; a.target = "_blank"; a.rel = "noopener"; tl.appendChild(a); } tr.appendChild(tl);
@@ -447,7 +501,7 @@ details .list { margin-top: 10px; }
       tb.appendChild(tr);
     });
     t.appendChild(tb);
-    const n = list.filter(r => !unchecked.has(r.id)).length;
+    const n = list.filter(r => isOn(r, copied)).length;
     document.getElementById("copyAll").textContent = "Copy " + n + " selected row" + (n === 1 ? "" : "s");
   }
   toEl.value = today();
@@ -462,12 +516,18 @@ details .list { margin-top: 10px; }
   document.getElementById("copyAll").addEventListener("click", async () => {
     const from = fromEl.value || "0000-00-00", to = toEl.value || "9999-12-31";
     if (from > to) { flash("The start date is after the end date."); return; }
-    const list = inRange().filter(r => !unchecked.has(r.id));
-    if (!list.length) { flash("No rows selected between " + from + " and " + to + "."); return; }
-    await copyText(list.map(r => sheetRow(r.data)).join("\n"), document.getElementById("tsvBox"));
+    const copied = copiedSet();
+    const list = inRange().filter(r => isOn(r, copied));
+    if (!list.length) { flash(inRange().length ? "Every row here is already copied. Tick the ones to copy again, or change the dates." : "No rows selected between " + from + " and " + to + "."); return; }
+    const text = list.map(r => sheetRow(r.data)).join("\n");
+    await copyText(text, document.getElementById("tsvBox"));
     if (document.getElementById("tsvBox").hidden) flash(list.length + " row" + (list.length > 1 ? "s" : "") + " from " + from + " to " + to + " copied. Paste them into your spreadsheet.");
-    datesTouched = false;
-    if (db) { try { await db.doc("jobs/_meta").set(Object.assign({}, meta, { lastCopiedOn: today(), lastRange: from + " to " + to, updatedAt: new Date().toISOString() })); } catch (e) {} }
+    datesTouched = false; pick.clear();
+    const before = { copiedIds: Array.from(copied), lastCopiedOn: meta && meta.lastCopiedOn || DEL, lastRange: meta && meta.lastRange || DEL };
+    const after = { copiedIds: Array.from(new Set([...copied, ...list.map(r => r.id)])), lastCopiedOn: today(), lastRange: from + " to " + to };
+    const msg = list.length + " row" + (list.length > 1 ? "s" : "") + " copied. Paste failed? Copy again. Undo marks them not copied.";
+    if (db) { try { await writeMeta(after); undoStack.push({ kind: "copy", text, before, after, msg }); redoStack.length = 0; showBar(); } catch (e) { saveError(e, "Marking the rows as copied"); } }
+    renderSheet();
   });
 
   (async () => {
