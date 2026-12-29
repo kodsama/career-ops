@@ -392,7 +392,7 @@ details .list { margin-top: 10px; }
     const back = {}; Object.keys(patch).forEach(k => { back[k] = k in prev ? prev[k] : DEL; });
     try {
       await writeDoc(id, patch);
-      undoStack.push({ kind: "status", id, patch, back, msg: describe(prev, patch) });
+      undoStack.push({ kind: "status", id, patch, back, who: prev.company || "role", msg: describe(prev, patch) });
       redoStack.length = 0; showBar();
     }
     catch (e) { saveError(e); }
@@ -408,10 +408,11 @@ details .list { margin-top: 10px; }
     const top = undoStack[undoStack.length - 1];
     if (!top && !redoStack.length) { bar.hidden = true; return; }
     document.getElementById("undoMsg").textContent = msg || top.msg;
+    const redoTop = redoStack[redoStack.length - 1];
     undoBtn.disabled = !top;
-    undoBtn.textContent = undoStack.length > 1 ? "Undo (" + undoStack.length + ")" : "Undo";
-    redoBtn.hidden = !redoStack.length;
-    redoBtn.textContent = redoStack.length > 1 ? "Redo (" + redoStack.length + ")" : "Redo";
+    undoBtn.textContent = top ? "Undo " + top.who : "Undo";
+    redoBtn.hidden = !redoTop;
+    if (redoTop) redoBtn.textContent = "Redo " + redoTop.who;
     recopyBtn.hidden = !(top && top.kind === "copy");
     bar.hidden = false;
   }
@@ -526,7 +527,7 @@ details .list { margin-top: 10px; }
     const before = { copiedIds: Array.from(copied), lastCopiedOn: meta && meta.lastCopiedOn || DEL, lastRange: meta && meta.lastRange || DEL };
     const after = { copiedIds: Array.from(new Set([...copied, ...list.map(r => r.id)])), lastCopiedOn: today(), lastRange: from + " to " + to };
     const msg = list.length + " row" + (list.length > 1 ? "s" : "") + " copied. Paste failed? Copy again. Undo marks them not copied.";
-    if (db) { try { await writeMeta(after); undoStack.push({ kind: "copy", text, before, after, msg }); redoStack.length = 0; showBar(); } catch (e) { saveError(e, "Marking the rows as copied"); } }
+    if (db) { try { await writeMeta(after); undoStack.push({ kind: "copy", text, before, after, who: "copy of " + list.length + " row" + (list.length > 1 ? "s" : ""), msg }); redoStack.length = 0; showBar(); } catch (e) { saveError(e, "Marking the rows as copied"); } }
     renderSheet();
   });
 
