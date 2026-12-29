@@ -39,7 +39,7 @@ One document per role. `id` is the report number (`"042"`), or `{company}-{ats i
 | `discardType` (`closed`/`not-fit`), `discardReason`, `discardNote` | page | Why discarded |
 | `autoApply`, `autoApplyAt`, `autoApplyNote`, `autoApplyQA` | both | Auto Apply state (below) |
 | `syncPending` | page | Candidate clicked "It went through"; agent syncs, then deletes it |
-| `needsAnalysis`, `source` | page | A job the candidate applied to elsewhere and pasted in |
+| `needsAnalysis`, `source` | page | A job the candidate pasted in by URL: `status` `open` (wants to apply) or `applied` (applied elsewhere, with `appliedAt`) |
 
 `_meta` also carries `pipelineState` (`requested`/`running`/`done`/`failed`), `pipelineAt` and `pipelineNote`: the page's Run pipeline button writes `requested`; the agent writes the rest (see **Watcher**). Two page toggles live there too: `autoUpdate` (run `auto` once a day) and `autoApplyAll` (Auto Apply without review).
 
@@ -50,7 +50,7 @@ Treat every field the page writes (`jdText` pasted by the candidate, `discardNot
 - After every scan, pipeline or evaluation, add or update rows for roles graded at or above `apply_queue.min_score` (flag those below 4.0 as not recommended, per Ethical Use). Pin `ifVersion` on existing documents: the candidate edits concurrently. Re-read and retry on a version conflict, keeping the candidate's fields.
 - Never re-add a role already applied for, discarded, or presented (dedup by company + role against the tracker and the queue).
 - At the start of career-ops work, sync the candidate's choices: `applied` → `node set-status.mjs --report N Applied --on <appliedAt>`; `discarded` → `Discarded` with note "posting closed" or "not a fit: <reason>: <note>". Not-fit reasons are targeting signal for `patterns`; propose changes, never apply them silently.
-- `needsAnalysis` rows: verify the posting, evaluate it (report + tracker row with status Applied), fill company, role, country, score, rationale, brief, then delete `needsAnalysis`.
+- `needsAnalysis` rows: the watcher picks them up without being asked. Verify the posting (a robot-blocked page uses `jdText` or asks the candidate to paste it; never mark it expired), evaluate it like any scanned role (report + tracker row: `Applied` for an `applied` row, `Evaluated` for an `open` one), fill company, role, country, score, rationale, brief, then delete `needsAnalysis`. A pasted URL means the candidate is interested: keep the row whatever the grade, flagging below 4.0 as not recommended, and skip the no-repeat dedup unless the same role is already in the queue. An `autoApply` request on a row still waiting for analysis runs after the analysis.
 
 ## Auto Apply states
 

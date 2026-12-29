@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Apply Queue</title>
-<meta name="claude:search" content="A personal job application queue: a list of scored roles ordered by location priority, each with the reasons behind its score, a posting link and buttons to mark it applied or discarded. Applied roles carry their application date and a button that copies a tab-separated row ready to paste into a job-search spreadsheet; a link field adds jobs applied to elsewhere. Plain cards on a light grey ground, like a simple tracker or kanban column.">
+<meta name="claude:search" content="A personal job application queue: a list of scored roles ordered by location priority, each with the reasons behind its score, a posting link and buttons to mark it applied or discarded. Applied roles carry their application date and a button that copies a tab-separated row ready to paste into a job-search spreadsheet; a link field adds any job by its URL, to apply for or already applied to elsewhere. Plain cards on a light grey ground, like a simple tracker or kanban column.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -108,8 +108,8 @@ details .list { margin-top: 10px; }
 .kinds { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
 .kind { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .fit { display: flex; flex-wrap: wrap; gap: 8px; }
-.fit select, .fit input { font: 14px var(--f-body); padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--fg); min-width: 0; }
-.fit input { flex: 1 1 220px; }
+.fit select, .fit input:not([role=switch]) { font: 14px var(--f-body); padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--fg); min-width: 0; }
+.fit input:not([role=switch]) { flex: 1 1 220px; }
 .drow { display: flex; gap: 8px; }
 .rat { margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 13px; }
 .rat li { display: grid; grid-template-columns: 16px minmax(0,1fr); gap: 4px; }
@@ -150,14 +150,15 @@ details .list { margin-top: 10px; }
   </section>
 
   <section>
-    <h2>Add a job you applied to elsewhere</h2>
+    <h2>Add a job</h2>
     <form class="fit" id="addForm">
-      <input type="url" id="addUrl" placeholder="Job URL (LinkedIn, company site, ...)" aria-label="Job URL" required>
-      <input type="date" id="addDate" aria-label="Date applied" style="flex:0 0 auto">
+      <input type="url" id="addUrl" placeholder="Paste the job URL (LinkedIn, company site, ...)" aria-label="Job URL" required>
+      <span class="toggles"><label><input type="checkbox" role="switch" id="addApplied"> Already applied</label></span>
+      <input type="date" id="addDate" aria-label="Date applied" style="flex:0 0 auto" hidden>
       <textarea class="tsv" id="addText" rows="4" maxlength="20000" placeholder="Optional: paste the job description too (useful for LinkedIn, which Claude often can't open)" aria-label="Job description text"></textarea>
-      <button type="submit" class="primary" id="addBtn">Add applied job</button>
+      <button type="submit" class="primary" id="addBtn">Add job</button>
     </form>
-    <p class="hint" style="margin:6px 0 0">It lands in Applied as "Waiting for Claude to analyse". Then tell Claude "analyse new Apply Queue entries": it reads the posting, grades it and fills in company, role and country.</p>
+    <p class="hint" style="margin:6px 0 0">It joins the list as "Waiting for Claude to analyse" (in Applied if you already applied). At its next check, within 10 minutes, Claude reads the posting, grades it and fills in company, role, country and the reasons, like any other job. You can queue Auto Apply on it right away.</p>
   </section>
 
   <details id="appliedBox">
@@ -471,6 +472,7 @@ details .list { margin-top: 10px; }
   function showNote(msg) { const n = document.getElementById("note"); n.textContent = msg; n.hidden = !msg; }
 
   document.getElementById("addDate").value = today();
+  document.getElementById("addApplied").addEventListener("change", e => { document.getElementById("addDate").hidden = !e.target.checked; });
   document.getElementById("addForm").addEventListener("submit", async e => {
     e.preventDefault();
     const url = document.getElementById("addUrl").value.trim();
@@ -482,11 +484,13 @@ details .list { margin-top: 10px; }
     const btn = document.getElementById("addBtn"); btn.disabled = true;
     try {
       const jd = document.getElementById("addText").value.trim();
-      const doc = { company: host, role: "Waiting for Claude to analyse", url, status: "applied", appliedAt: document.getElementById("addDate").value || today(), priority: 5, needsAnalysis: true, source: url.includes("linkedin.") ? "LinkedIn" : "", updatedAt: new Date().toISOString() };
+      const applied = document.getElementById("addApplied").checked;
+      const doc = { company: host, role: "Waiting for Claude to analyse", url, status: applied ? "applied" : "open", priority: 5, needsAnalysis: true, source: url.includes("linkedin.") ? "LinkedIn" : "", updatedAt: new Date().toISOString() };
+      if (applied) doc.appliedAt = document.getElementById("addDate").value || today();
       if (jd) doc.jdText = jd;
       await db.doc("jobs/" + id).set(doc);
-      document.getElementById("addUrl").value = ""; document.getElementById("addText").value = ""; flash("Added. Ask Claude to analyse it.");
-      document.getElementById("appliedBox").open = true;
+      document.getElementById("addUrl").value = ""; document.getElementById("addText").value = ""; flash("Added. Claude analyses it within 10 minutes.");
+      if (applied) document.getElementById("appliedBox").open = true;
     } catch (x) { flash(x && x.code === "invalid_argument" ? "This account can't add entries. Sign in with the account that owns the queue." : "That didn't save (" + (x && (x.code || x.message) || "unknown error") + "). Try again."); }
     finally { btn.disabled = false; }
   });
