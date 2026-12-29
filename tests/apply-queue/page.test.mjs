@@ -34,3 +34,17 @@ test('labels a Workday questionnaire dropdown by the question beside it', async 
   assert.equal(fields.find(f => f.id === 'q1')?.q, 'Are you legally eligible to work in Canada?');
   await browser.close();
 });
+
+test('a combobox picks from its own visible options, not a hidden list elsewhere', async () => {
+  const browser = await chromium.launch();
+  const p = await browser.newPage();
+  await p.setContent(`<ul style="display:none"><li role="option">Norfolk Island</li><li role="option">Norway</li></ul>
+    <input id="q" role="combobox"><ul id="menu"></ul>
+    <script>q.addEventListener('input', () => setTimeout(() => {
+      menu.innerHTML = '<li role="option">Yes</li><li role="option">No</li>';
+      menu.querySelectorAll('li').forEach(li => li.onclick = () => { q.value = li.textContent; menu.innerHTML = ''; });
+    }, 1500));</script>`);
+  assert.equal(await runStep(p, { sel: '#q', value: 'No', kind: 'select', pick: '^No' }), 'ok: No');
+  assert.equal(await p.$eval('#q', e => e.value), 'No');
+  await browser.close();
+});

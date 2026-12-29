@@ -8,8 +8,12 @@ async function selectLike(p, el, value, pick) {
   await el.click();
   await el.fill('').catch(() => {});
   await el.pressSequentially(value.slice(0, 40), { delay: 40 });
-  await p.waitForTimeout(900);
-  const opts = p.locator('[role=option]');
+  // Visible options only: an intl-tel-input phone field keeps its whole country
+  // list in the DOM, hidden, and "No" would match "Norfolk Island" there.
+  // Location fields fetch their options, so wait for the first to appear.
+  const opts = p.locator('[role=option]:visible');
+  await opts.first().waitFor({ timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(300);
   const n = await opts.count();
   if (!n) { await el.press('Enter').catch(() => {}); return 'typed'; }
   const re = new RegExp(pick || value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
