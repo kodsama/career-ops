@@ -89,6 +89,8 @@ details .list { margin-top: 10px; }
 .undo button { background: var(--bg); color: var(--fg); border-color: var(--bg); }
 .undo button.x { background: transparent; color: var(--bg); border-color: transparent; }
 .undo button:disabled { opacity: .5; }
+.hist { flex: 1 1 100%; display: grid; gap: 4px; max-height: 280px; overflow: auto; }
+.hist button { text-align: left; width: 100%; font-weight: 400; }
 .sheet .cpd { font-family: var(--f-mono); font-size: 10px; color: var(--muted); margin-left: 4px; }
 .dform { grid-column: 1 / -1; display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
 .dq { font-weight: 600; font-size: 14px; }
@@ -123,7 +125,7 @@ details .list { margin-top: 10px; }
 </style>
 
 <div class="wrap">
-  <div class="undo" id="undo" role="status" hidden><span id="undoMsg"></span><button type="button" id="undoBtn">Undo</button><button type="button" id="redoBtn" hidden>Redo</button><button type="button" id="recopyBtn" hidden>Copy again</button><button type="button" class="x" id="undoClose" aria-label="Dismiss">Dismiss</button></div>
+  <div class="undo" id="undo" role="status" hidden><span id="undoMsg"></span><button type="button" id="undoBtn">Undo</button><button type="button" id="redoBtn" hidden>Redo</button><button type="button" id="recopyBtn" hidden>Copy again</button><button type="button" class="x" id="undoClose" aria-label="Dismiss and clear the history">Dismiss</button><div class="hist" id="hist" hidden></div></div>
   <header>
     <h1>Apply Queue</h1>
     <p class="sub">Roles worth applying for, sorted by grade, highest first; roles not yet graded come last. Equal grades follow your location tiers. Mark each one Applied or Discarded; Claude reads your choices back into the tracker. Manual Apply opens the posting and marks it applied. Auto Apply queues a role for Claude to fill the application form; tell Claude "run auto-apply" and it fills each queued form, then stops before Submit for you to review.</p>
@@ -392,7 +394,7 @@ details .list { margin-top: 10px; }
     const back = {}; Object.keys(patch).forEach(k => { back[k] = k in prev ? prev[k] : DEL; });
     try {
       await writeDoc(id, patch);
-      undoStack.push({ kind: "status", id, patch, back, who: prev.company || "role", msg: describe(prev, patch) });
+      undoStack.push({ kind: "status", id, patch, back, msg: describe(prev, patch) });
       redoStack.length = 0; showBar();
     }
     catch (e) { saveError(e); }
@@ -408,33 +410,52 @@ details .list { margin-top: 10px; }
     const top = undoStack[undoStack.length - 1];
     if (!top && !redoStack.length) { bar.hidden = true; return; }
     document.getElementById("undoMsg").textContent = msg || top.msg;
-    const redoTop = redoStack[redoStack.length - 1];
     undoBtn.disabled = !top;
-    undoBtn.textContent = top ? "Undo " + top.who : "Undo";
-    redoBtn.hidden = !redoTop;
-    if (redoTop) redoBtn.textContent = "Redo " + redoTop.who;
+    undoBtn.textContent = "Undo (" + undoStack.length + ") \u25be";
+    redoBtn.hidden = !redoStack.length;
+    redoBtn.textContent = "Redo (" + redoStack.length + ") \u25be";
     recopyBtn.hidden = !(top && top.kind === "copy");
     bar.hidden = false;
+    renderHist();
   }
+  // The history list: every step that can be undone (or redone), newest first.
+  // Picking one reverts that action alone; the others stay in the list.
+  let histOpen = null;
+  function renderHist() {
+    const h = document.getElementById("hist"); h.replaceChildren();
+    const list = histOpen === "undo" ? undoStack : histOpen === "redo" ? redoStack : null;
+    undoBtn.setAttribute("aria-expanded", String(histOpen === "undo"));
+    redoBtn.setAttribute("aria-expanded", String(histOpen === "redo"));
+    if (!list || !list.length) { histOpen = null; h.hidden = true; return; }
+    const fwd = histOpen === "redo";
+    for (let i = list.length - 1; i >= 0; i--) {
+      const b = el("button", null, (fwd ? "Redo: " : "Undo: ") + list[i].msg); b.type = "button";
+      b.addEventListener("click", () => fwd ? step(redoStack, undoStack, true, i) : step(undoStack, redoStack, false, i));
+      h.appendChild(b);
+    }
+    h.hidden = false;
+  }
+  function toggleHist(which) { histOpen = histOpen === which ? null : which; renderHist(); }
   let stepping = false;
-  async function step(from, to, forward) {
-    if (!db || stepping || !from.length) return;
-    const s = from[from.length - 1];
+  async function step(from, to, forward, i) {
+    if (!db || stepping || !from[i]) return;
+    const s = from[i];
     if (s.kind === "status" && busy.has(s.id)) return;
-    stepping = true; from.pop();
+    stepping = true; from.splice(i, 1);
     if (s.kind === "status") { busy.add(s.id); render(); }
     try {
       if (s.kind === "copy") await writeMeta(forward ? s.after : s.before);
       else await writeDoc(s.id, forward ? s.patch : s.back);
       to.push(s); showBar((forward ? "Redone: " : "Undone: ") + s.msg);
     }
-    catch (e) { from.push(s); saveError(e, forward ? "Redo" : "Undo"); }
+    catch (e) { from.splice(i, 0, s); saveError(e, forward ? "Redo" : "Undo"); showBar(); }
     finally { stepping = false; if (s.kind === "status") busy.delete(s.id); render(); }
   }
-  undoBtn.addEventListener("click", () => step(undoStack, redoStack, false));
-  redoBtn.addEventListener("click", () => step(redoStack, undoStack, true));
+  undoBtn.addEventListener("click", () => toggleHist("undo"));
+  redoBtn.addEventListener("click", () => toggleHist("redo"));
+  bar.addEventListener("keydown", e => { if (e.key === "Escape" && histOpen) { histOpen = null; renderHist(); } });
   recopyBtn.addEventListener("click", () => { const top = undoStack[undoStack.length - 1]; if (top && top.kind === "copy") copyText(top.text, document.getElementById("tsvBox")); });
-  document.getElementById("undoClose").addEventListener("click", () => { bar.hidden = true; });
+  document.getElementById("undoClose").addEventListener("click", () => { undoStack.length = 0; redoStack.length = 0; histOpen = null; renderHist(); bar.hidden = true; });
 
   function showNote(msg) { const n = document.getElementById("note"); n.textContent = msg; n.hidden = !msg; }
 
@@ -527,7 +548,7 @@ details .list { margin-top: 10px; }
     const before = { copiedIds: Array.from(copied), lastCopiedOn: meta && meta.lastCopiedOn || DEL, lastRange: meta && meta.lastRange || DEL };
     const after = { copiedIds: Array.from(new Set([...copied, ...list.map(r => r.id)])), lastCopiedOn: today(), lastRange: from + " to " + to };
     const msg = list.length + " row" + (list.length > 1 ? "s" : "") + " copied. Paste failed? Copy again. Undo marks them not copied.";
-    if (db) { try { await writeMeta(after); undoStack.push({ kind: "copy", text, before, after, who: "copy of " + list.length + " row" + (list.length > 1 ? "s" : ""), msg }); redoStack.length = 0; showBar(); } catch (e) { saveError(e, "Marking the rows as copied"); } }
+    if (db) { try { await writeMeta(after); undoStack.push({ kind: "copy", text, before, after, msg }); redoStack.length = 0; showBar(); } catch (e) { saveError(e, "Marking the rows as copied"); } }
     renderSheet();
   });
 
