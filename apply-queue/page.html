@@ -212,14 +212,16 @@ details .list { margin-top: 10px; }
       box.appendChild(w);
     });
     if (edit) {
-      const go = el("button", "primary", "Approve answers and continue"); go.type = "submit"; go.disabled = !db || busy.has(r.id);
+      // An Easy Apply row is sent on this approval, so the candidate reviews every answer first.
+      const ea = d.applyVia === "linkedin-easy-apply";
+      const go = el("button", "primary", ea ? "Approve and send Easy Apply" : "Approve answers and continue"); go.type = "submit"; go.disabled = !db || busy.has(r.id);
       box.addEventListener("submit", e => {
         e.preventDefault();
         const qa = d.autoApplyQA.map((x, i) => Object.assign({}, x, { a: String(val(x, i)).trim() }));
         const miss = qa.filter(x => x.needs && !x.a);
         if (miss.length) { showNote("Still needed: " + miss.map(x => x.q).join("; ")); return; }
         showNote(""); delete qaDraft[r.id];
-        setStatus(r.id, { autoApplyQA: qa, autoApply: "approved", autoApplyAt: new Date().toISOString(), autoApplyNote: "Answers approved. Claude fills the form on the next run." });
+        setStatus(r.id, { autoApplyQA: qa, autoApply: "approved", autoApplyAt: new Date().toISOString(), autoApplyNote: ea ? "Answers approved. Claude sends the Easy Apply with your latest CV on the next run." : "Answers approved. Claude fills the form on the next run." });
       });
       box.appendChild(go);
     }
@@ -265,7 +267,7 @@ details .list { margin-top: 10px; }
     const meta = el("div", "meta");
     const tier = tierOf(d.priority); meta.appendChild(el("span", "chip " + tier[1], tier[0]));
     const lv = LIVE[d.live]; if (lv) meta.appendChild(el("span", "chip " + lv[1], lv[0]));
-    const AA = { "needs-input": ["Auto Apply: needs your answers", "agg"], approved: ["Auto Apply: answers approved, queued", "unc"], requested: ["Auto Apply queued", "unc"], running: ["Auto Apply: filling form…", "t1"], filled: ["Auto Apply: form filled, waiting for your Submit", "live"], failed: ["Auto Apply failed", "bad"] };
+    const AA = { "needs-input": ["Auto Apply: needs your answers", "agg"], approved: ["Auto Apply: answers approved, queued", "unc"], requested: [d.applyVia === "linkedin-easy-apply" ? "Easy Apply queued: Claude reads the questions" : "Auto Apply queued", "unc"], running: ["Auto Apply: filling form…", "t1"], filled: ["Auto Apply: form filled, waiting for your Submit", "live"], failed: ["Auto Apply failed", "bad"] };
     const aa = d.status === "open" && AA[d.autoApply]; if (aa) meta.appendChild(el("span", "chip " + aa[1], aa[0]));
     if (d.status === "applied" && d.autoApply === "submitted") meta.appendChild(el("span", "chip live", "Submitted via Auto Apply"));
     meta.appendChild(el("span", null, [d.location, d.mode].filter(Boolean).join(" · ")));
@@ -308,8 +310,10 @@ details .list { margin-top: 10px; }
     const acts = el("div", "acts");
     const mk = (label, fn, primary) => { const b = el("button", primary === true ? "primary" : primary || null, label); b.type = "button"; b.disabled = !db || busy.has(r.id); b.addEventListener("click", fn); return b; };
     if (d.status === "open") {
-      acts.appendChild(mk("Manual Apply", () => { if (u) window.open(u, "_blank", "noopener"); setStatus(r.id, { status: "applied", appliedAt: today() }); }, true));
       const queue = () => setStatus(r.id, { autoApply: "requested", autoApplyAt: new Date().toISOString(), autoApplyNote: DEL });
+      // Easy Apply postings have no employer form: both buttons ask Claude to read the questions for review.
+      const ea = d.applyVia === "linkedin-easy-apply";
+      acts.appendChild(mk("Manual Apply", ea ? queue : () => { if (u) window.open(u, "_blank", "noopener"); setStatus(r.id, { status: "applied", appliedAt: today() }); }, true));
       acts.appendChild(["requested", "running", "filled", "needs-input", "approved"].includes(d.autoApply)
         ? mk("Cancel Auto Apply", () => setStatus(r.id, { autoApply: DEL, autoApplyAt: DEL, autoApplyNote: DEL }), false)
         : d.autoApply === "failed" ? mk("Retry Auto Apply", queue, "danger") : mk("Auto Apply", queue, "go"));
