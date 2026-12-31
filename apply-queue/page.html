@@ -31,7 +31,7 @@ header { display: grid; gap: 6px; }
 h1 { font-family: var(--f-display); font-size: 30px; font-weight: 700; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
 .sub { color: var(--muted); margin: 0; max-width: 65ch; }
 .title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
-#runState { font-size: 13px; color: var(--muted); }
+#runState, #liState { font-size: 13px; color: var(--muted); }
 .toggles { display: contents; font-size: 13px; }
 .toggles label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
 .toggles input { appearance: none; -webkit-appearance: none; margin: 0; flex: none; position: relative; width: 34px; height: 20px; border-radius: 10px; background: var(--line); cursor: pointer; transition: background .15s; }
@@ -138,7 +138,7 @@ details .list { margin-top: 10px; }
 <div class="wrap">
   <div class="undo" id="undo" role="status" hidden><span id="undoMsg"></span><button type="button" id="undoBtn">Undo</button><button type="button" id="redoBtn" hidden>Redo</button><button type="button" id="recopyBtn" hidden>Copy again</button><button type="button" class="x" id="undoClose" aria-label="Dismiss and clear the history">Dismiss</button><div class="hist" id="hist" hidden></div></div>
   <header>
-    <div class="title"><h1>Apply Queue</h1><button type="button" id="runBtn">Run pipeline</button><span class="toggles"><label title="Claude runs the pipeline once a day and adds new roles here"><input type="checkbox" role="switch" id="tgUpdate" disabled> Daily update</label><label title="Claude fills the form for each new role graded 4.0 or higher without asking you to review the answers. It stops before Submit."><input type="checkbox" role="switch" id="tgApply" disabled> Auto Apply without review</label></span><span id="runState" role="status"></span><span id="aaToday" role="status"></span></div>
+    <div class="title"><h1>Apply Queue</h1><button type="button" id="runBtn">Run pipeline</button><span class="toggles"><label title="Claude runs the pipeline once a day and adds new roles here"><input type="checkbox" role="switch" id="tgUpdate" disabled> Daily update</label><label title="Claude fills the form for each new role graded 4.0 or higher without asking you to review the answers. It stops before Submit."><input type="checkbox" role="switch" id="tgApply" disabled> Auto Apply without review</label></span><button type="button" id="liBtn" hidden>Sign in to LinkedIn</button><span id="runState" role="status"></span><span id="liState" role="status"></span><span id="aaToday" role="status"></span></div>
     <p class="sub">Roles worth applying for, sorted by grade, highest first; roles not yet graded come last. Equal grades follow your location tiers. Mark each one Applied or Discarded; Claude reads your choices back into the tracker. Manual Apply opens the posting and marks it applied. Auto Apply queues a role for Claude to fill the application form; tell Claude "run auto-apply" and it fills each queued form, then stops before Submit for you to review.</p>
     <div class="strip" id="strip"><span>Loading roles…</span></div>
     <div class="note" id="note" hidden></div>
@@ -556,6 +556,19 @@ details .list { margin-top: 10px; }
       : st === "running" ? "Scanning and grading since " + when + ". New roles appear below as they are graded."
       : st === "done" ? "Last run " + when + (note ? ": " + note : ".")
       : st === "failed" ? "Last run " + when + " failed" + (note ? ": " + note : ".") : "";
+    // jobs/_meta.linkedinState: the agent writes "ok"/"needed"/"running"/"failed"; the button writes "requested".
+    const li = meta && meta.linkedinState, liAt = meta && meta.linkedinAt, liNote = meta && meta.linkedinNote;
+    const liStale = li === "requested" && liAt && Date.now() - Date.parse(liAt) > 25 * 60 * 1000;
+    const liBtn = document.getElementById("liBtn");
+    liBtn.hidden = !li || li === "ok";
+    liBtn.disabled = !db || (li === "requested" && !liStale) || li === "running";
+    liBtn.textContent = li === "running" ? "Sign-in window open" : li === "requested" && !liStale ? "Sign-in queued" : "Sign in to LinkedIn";
+    document.getElementById("liState").textContent = li === "ok" ? "LinkedIn: signed in."
+      : li === "needed" ? "LinkedIn searches paused: the LinkedIn session needs signing in" + (liNote ? " (" + liNote + ")." : ".")
+      : liStale ? "LinkedIn sign-in not picked up yet: Claude opens it only while its session is open."
+      : li === "requested" ? "Claude opens a LinkedIn sign-in window on your computer within 10 minutes."
+      : li === "running" ? "Sign in to LinkedIn in the window Claude opened on your computer."
+      : li === "failed" ? "LinkedIn sign-in did not complete" + (liNote ? ": " + liNote : ".") : "";
     const up = document.getElementById("tgUpdate"), ap = document.getElementById("tgApply");
     up.disabled = ap.disabled = !db;
     up.checked = !!(meta && meta.autoUpdate); ap.checked = !!(meta && meta.autoApplyAll);
@@ -573,6 +586,11 @@ details .list { margin-top: 10px; }
     if (!db) { showNote("Sign in to claude.ai to run the pipeline."); return; }
     try { await writeMeta({ pipelineState: "requested", pipelineAt: new Date().toISOString(), pipelineNote: DEL }); }
     catch (e) { saveError(e, "Starting the pipeline"); }
+  });
+  document.getElementById("liBtn").addEventListener("click", async () => {
+    if (!db) { showNote("Sign in to claude.ai to reach Claude."); return; }
+    try { await writeMeta({ linkedinState: "requested", linkedinAt: new Date().toISOString(), linkedinNote: DEL }); }
+    catch (e) { saveError(e, "Asking for the LinkedIn sign-in"); }
   });
   function applyMeta() {
     renderRun();
