@@ -317,11 +317,15 @@ details .list { margin-top: 10px; }
       // Easy Apply postings have no employer form: both buttons ask Claude to read the questions for review.
       const ea = d.applyVia === "linkedin-easy-apply";
       const active = ["requested", "running", "filled", "needs-input", "approved"].includes(d.autoApply);
-      if (!active || ea) acts.appendChild(mk(d.autoApply === "failed" && man ? "Retry Manual Apply" : "Manual Apply", ea ? queue : manual, true));
+      // An Auto Apply already under way switches to prefill-only: drafted answers go in without the review stop.
+      const toManual = () => setStatus(r.id, Object.assign({ applyMode: "manual" }, d.autoApply === "needs-input" ? { autoApply: "approved", autoApplyAt: new Date().toISOString() } : {}));
+      const mb = mk(d.autoApply === "failed" && man ? "Retry Manual Apply" : man && active ? "Manual Apply: prefilling" : "Manual Apply", ea ? queue : active ? toManual : manual, true);
+      if (man && active && !ea) mb.disabled = true;
+      acts.appendChild(mb);
       acts.appendChild(active
         ? mk(man ? "Cancel Manual Apply" : "Cancel Auto Apply", () => setStatus(r.id, { autoApply: DEL, applyMode: DEL, autoApplyAt: DEL, autoApplyNote: DEL }), false)
         : d.autoApply === "failed" ? mk("Retry Auto Apply", queue, "danger") : mk("Auto Apply", queue, "go"));
-      if (d.autoApply === "failed" || d.autoApply === "filled" || (man && active)) acts.appendChild(mk("It went through", () => setStatus(r.id, { status: "applied", appliedAt: today(), autoApply: "submitted", autoApplyAt: new Date().toISOString(), autoApplyNote: "You confirmed the application went through.", syncPending: true }), "go"));
+      if (d.autoApply === "failed" || active) acts.appendChild(mk("It went through", () => setStatus(r.id, { status: "applied", appliedAt: today(), autoApply: "submitted", autoApplyAt: new Date().toISOString(), autoApplyNote: "You confirmed the application went through.", syncPending: true }), "go"));
       acts.appendChild(mk("Discard…", () => { discarding = r.id; render(); }, false));
     } else {
       if (d.status === "applied") { const b = mk("Copy row", () => copyText(sheetRow(d), document.getElementById("tsvBox")), true); b.disabled = false; acts.appendChild(b); }
@@ -402,7 +406,8 @@ details .list { margin-top: 10px; }
     if (patch.status === "applied") return who + " marked applied.";
     if (patch.status === "discarded") return who + " discarded.";
     if (patch.status === "open") return who + " moved back to To apply.";
-    if (patch.autoApply === "requested") return "Auto Apply queued for " + who + ".";
+    if (patch.autoApply === "requested") return d.applyVia === "linkedin-easy-apply" ? "Easy Apply queued for " + who + ": Claude reads LinkedIn's questions for you to approve." : patch.applyMode === "manual" ? "Manual Apply for " + who + ": Claude prefills the form and leaves it open for you." : "Auto Apply queued for " + who + ".";
+    if (patch.applyMode === "manual") return "Manual Apply for " + who + ": the form is prefilled without the review stop.";
     if (patch.autoApply === "approved") return who + ": answers approved.";
     if (patch.autoApply === DEL) return "Auto Apply cancelled for " + who + ".";
     return who + " updated.";
