@@ -48,3 +48,16 @@ test('a combobox picks from its own visible options, not a hidden list elsewhere
   assert.equal(await p.$eval('#q', e => e.value), 'No');
   await browser.close();
 });
+
+test('a select step types into a search input hidden under an overlay', async () => {
+  const browser = await chromium.launch();
+  const p = await browser.newPage();
+  await p.setContent(`<div style="position:relative"><input id="code" style="width:200px">
+    <div style="position:absolute;inset:0;background:#fff"></div></div><ul id="l"></ul>
+    <script>document.getElementById('code').addEventListener('input', e => {
+      document.getElementById('l').innerHTML = /swe/i.test(e.target.value) ? '<li role="option" onclick="this.dataset.picked=1">Sweden (+46)</li>' : '';
+    });</script>`);
+  assert.equal(await runStep(p, { sel: '#code', value: 'Sweden', pick: 'Sweden \\(\\+46\\)', kind: 'select' }), 'ok: Sweden (+46)');
+  assert.equal(await p.$eval('[role=option]', e => e.dataset.picked), '1');
+  await browser.close();
+});

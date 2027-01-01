@@ -5,7 +5,8 @@ export const loc = (p, s) => p.locator(s.startsWith('#') ? '[id="' + s.slice(1) 
 
 // React-select style comboboxes: type, wait for options, click the match.
 async function selectLike(p, el, value, pick) {
-  await el.click();
+  // Workday's prompt search lays a styled box over its input, so a click never lands: focus and type instead.
+  await el.click({ timeout: 3000 }).catch(() => el.focus());
   await el.fill('').catch(() => {});
   await el.pressSequentially(value.slice(0, 40), { delay: 40 });
   // Visible options only: an intl-tel-input phone field keeps its whole country
