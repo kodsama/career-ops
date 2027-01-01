@@ -1,7 +1,12 @@
 // Playwright helpers that read and fill the form on an open page. Shared by
 // form-read.mjs (one read), fill.mjs (one plan) and session.mjs (page by page).
 
-export const loc = (p, s) => p.locator(s.startsWith('#') ? '[id="' + s.slice(1) + '"]' : s).first();
+// form-read reports bare ids (no '#'): a bare word is an id, not a tag name.
+const idSel = s => (/^[\w-]+$/.test(s) ? s : s.startsWith('#') ? s.slice(1) : null);
+export const loc = (p, s) => {
+  const id = idSel(s);
+  return p.locator(id === null ? s : '[id="' + id + '"]').first();
+};
 
 // React-select style comboboxes: type, wait for options, click the match.
 async function selectLike(p, el, value, pick) {
