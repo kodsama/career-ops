@@ -139,7 +139,7 @@ details .list { margin-top: 10px; }
   <div class="undo" id="undo" role="status" hidden><span id="undoMsg"></span><button type="button" id="undoBtn">Undo</button><button type="button" id="redoBtn" hidden>Redo</button><button type="button" id="recopyBtn" hidden>Copy again</button><button type="button" class="x" id="undoClose" aria-label="Dismiss and clear the history">Dismiss</button><div class="hist" id="hist" hidden></div></div>
   <header>
     <div class="title"><h1>Apply Queue</h1><button type="button" id="runBtn">Run pipeline</button><span class="toggles"><label title="Claude runs the pipeline once a day and adds new roles here"><input type="checkbox" role="switch" id="tgUpdate" disabled> Daily update</label><label title="Claude fills the form for each new role graded 4.0 or higher without asking you to review the answers. It stops before Submit."><input type="checkbox" role="switch" id="tgApply" disabled> Auto Apply without review</label></span><button type="button" id="liBtn" hidden>Sign in to LinkedIn</button><span id="runState" role="status"></span><span id="liState" role="status"></span><span id="aaToday" role="status"></span></div>
-    <p class="sub">Roles worth applying for, sorted by grade, highest first; roles not yet graded come last. Equal grades follow your location tiers. Mark each one Applied or Discarded; Claude reads your choices back into the tracker. Manual Apply opens the posting and marks it applied. Auto Apply queues a role for Claude to fill the application form; tell Claude "run auto-apply" and it fills each queued form, then stops before Submit for you to review.</p>
+    <p class="sub">Roles worth applying for, sorted by grade, highest first; roles not yet graded come last. Equal grades follow your location tiers. Mark each one Applied or Discarded; Claude reads your choices back into the tracker. Manual Apply has Claude prefill the form and leave it open for you to finish; the answers stay on the card, and you mark it applied with It went through. Auto Apply queues a role for Claude to fill the application form; tell Claude "run auto-apply" and it fills each queued form, then stops before Submit for you to review.</p>
     <div class="strip" id="strip"><span>Loading roles…</span></div>
     <div class="note" id="note" hidden></div>
   </header>
@@ -267,7 +267,7 @@ details .list { margin-top: 10px; }
     const meta = el("div", "meta");
     const tier = tierOf(d.priority); meta.appendChild(el("span", "chip " + tier[1], tier[0]));
     const lv = LIVE[d.live]; if (lv) meta.appendChild(el("span", "chip " + lv[1], lv[0]));
-    const AA = { "needs-input": ["Auto Apply: needs your answers", "agg"], approved: ["Auto Apply: answers approved, queued", "unc"], requested: [d.applyVia === "linkedin-easy-apply" ? "Easy Apply queued: Claude reads the questions" : "Auto Apply queued", "unc"], running: ["Auto Apply: filling form…", "t1"], filled: ["Auto Apply: form filled, waiting for your Submit", "live"], failed: ["Auto Apply failed", "bad"] };
+    const AA = { "needs-input": ["Auto Apply: needs your answers", "agg"], approved: ["Auto Apply: answers approved, queued", "unc"], requested: [d.applyVia === "linkedin-easy-apply" ? "Easy Apply queued: Claude reads the questions" : d.applyMode === "manual" ? "Manual Apply: Claude prefills the form" : "Auto Apply queued", "unc"], running: [d.applyMode === "manual" ? "Manual Apply: prefilling form…" : "Auto Apply: filling form…", "t1"], filled: [d.applyMode === "manual" ? "Manual Apply: prefilled, finish and submit" : "Auto Apply: form filled, waiting for your Submit", "live"], failed: [d.applyMode === "manual" ? "Prefill failed: apply from the posting" : "Auto Apply failed", "bad"] };
     const aa = d.status === "open" && AA[d.autoApply]; if (aa) meta.appendChild(el("span", "chip " + aa[1], aa[0]));
     if (d.status === "applied" && d.autoApply === "submitted") meta.appendChild(el("span", "chip live", "Submitted via Auto Apply"));
     meta.appendChild(el("span", null, [d.location, d.mode].filter(Boolean).join(" · ")));
@@ -310,18 +310,22 @@ details .list { margin-top: 10px; }
     const acts = el("div", "acts");
     const mk = (label, fn, primary) => { const b = el("button", primary === true ? "primary" : primary || null, label); b.type = "button"; b.disabled = !db || busy.has(r.id); b.addEventListener("click", fn); return b; };
     if (d.status === "open") {
-      const queue = () => setStatus(r.id, { autoApply: "requested", autoApplyAt: new Date().toISOString(), autoApplyNote: DEL });
+      const queue = () => setStatus(r.id, { autoApply: "requested", applyMode: DEL, autoApplyAt: new Date().toISOString(), autoApplyNote: DEL });
+      // Manual Apply: Claude prefills everything it can without the review stop; the candidate finishes and submits.
+      const manual = () => setStatus(r.id, { autoApply: "requested", applyMode: "manual", autoApplyAt: new Date().toISOString(), autoApplyNote: DEL });
+      const man = d.applyMode === "manual";
       // Easy Apply postings have no employer form: both buttons ask Claude to read the questions for review.
       const ea = d.applyVia === "linkedin-easy-apply";
-      acts.appendChild(mk("Manual Apply", ea ? queue : () => { if (u) window.open(u, "_blank", "noopener"); setStatus(r.id, { status: "applied", appliedAt: today() }); }, true));
-      acts.appendChild(["requested", "running", "filled", "needs-input", "approved"].includes(d.autoApply)
-        ? mk("Cancel Auto Apply", () => setStatus(r.id, { autoApply: DEL, autoApplyAt: DEL, autoApplyNote: DEL }), false)
+      const active = ["requested", "running", "filled", "needs-input", "approved"].includes(d.autoApply);
+      if (!active || ea) acts.appendChild(mk(d.autoApply === "failed" && man ? "Retry Manual Apply" : "Manual Apply", ea ? queue : manual, true));
+      acts.appendChild(active
+        ? mk(man ? "Cancel Manual Apply" : "Cancel Auto Apply", () => setStatus(r.id, { autoApply: DEL, applyMode: DEL, autoApplyAt: DEL, autoApplyNote: DEL }), false)
         : d.autoApply === "failed" ? mk("Retry Auto Apply", queue, "danger") : mk("Auto Apply", queue, "go"));
-      if (d.autoApply === "failed" || d.autoApply === "filled") acts.appendChild(mk("It went through", () => setStatus(r.id, { status: "applied", appliedAt: today(), autoApply: "submitted", autoApplyAt: new Date().toISOString(), autoApplyNote: "You confirmed the application went through.", syncPending: true }), "go"));
+      if (d.autoApply === "failed" || d.autoApply === "filled" || (man && active)) acts.appendChild(mk("It went through", () => setStatus(r.id, { status: "applied", appliedAt: today(), autoApply: "submitted", autoApplyAt: new Date().toISOString(), autoApplyNote: "You confirmed the application went through.", syncPending: true }), "go"));
       acts.appendChild(mk("Discard…", () => { discarding = r.id; render(); }, false));
     } else {
       if (d.status === "applied") { const b = mk("Copy row", () => copyText(sheetRow(d), document.getElementById("tsvBox")), true); b.disabled = false; acts.appendChild(b); }
-      acts.appendChild(mk("Move back", () => setStatus(r.id, { status: "open", appliedAt: DEL, discardType: DEL, discardReason: DEL, discardNote: DEL, autoApply: DEL, autoApplyAt: DEL, autoApplyNote: DEL }), false));
+      acts.appendChild(mk("Move back", () => setStatus(r.id, { status: "open", appliedAt: DEL, discardType: DEL, discardReason: DEL, discardNote: DEL, autoApply: DEL, applyMode: DEL, autoApplyAt: DEL, autoApplyNote: DEL }), false));
     }
     job.appendChild(acts);
     return job;
