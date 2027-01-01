@@ -30,7 +30,7 @@ One document per role. `id` is the report number (`"042"`), or `{company}-{ats i
 
 | Field | Written by | Meaning |
 |---|---|---|
-| `company`, `role`, `location`, `mode`, `country` | agent | From the report |
+| `company`, `role`, `location`, `mode`, `country` | agent | From the report. `country` is `City, Country` whenever the posting names a city (a LinkedIn location such as `Stockholm, Sweden (on-site)` keeps the city); it is the sheet copy's location column. An agency posting with a confidential employer shows `Confidential client (via {Agency})` in `company`, never a bare `?` |
 | `score` (number or null), `brief`, `rationale` (`[{k:"+"/"-"/"~", t}]`) | agent | Grade and why |
 | `priority` (1-6) | agent | Location tier from `apply_queue.tiers`; equal grades sort by it |
 | `live` (`live`/`aggregator`/`unconfirmed`) | agent | `modes/_offer-verification.md` result |
