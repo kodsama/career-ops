@@ -90,6 +90,25 @@ test('Apply labels open forms but never match a send button', () => {
   for (const l of ['Skicka ansökan', 'Submit application', 'Envoyer ma candidature', 'Send']) assert.doesNotMatch(l, APPLY);
 });
 
+// A hidden honeypot email input (no domain, display:none) must not count as the form.
+const stubPageVisible = (visible, total, hasApply) => {
+  const clicks = [];
+  const apply = { count: async () => (hasApply ? 1 : 0), first: () => ({ click: async () => clicks.push('apply') }) };
+  apply.or = () => apply;
+  return {
+    clicks,
+    getByRole: () => apply,
+    locator: sel => ({ count: async () => (sel.includes(':visible') ? visible : total) }),
+    waitForTimeout: async () => {},
+  };
+};
+
+test('openForm clicks Apply when only a hidden honeypot email input exists', async () => {
+  const p = stubPageVisible(0, 1, true);
+  await openForm(p, 0);
+  assert.deepEqual(p.clicks, ['apply']);
+});
+
 test('openForm leaves a visible form alone', async () => {
   const p = stubPage(1, true);
   await openForm(p, 0);

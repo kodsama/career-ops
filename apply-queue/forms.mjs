@@ -72,7 +72,7 @@ export async function resolveWttj(p) {
 export const APPLY = /^\s*(apply( now| for this job| to this job)?|i.m interested|postuler|candidater|ansök( nu)?)\s*$/i;
 export async function openForm(p, wait = 4000) {
   const apply = p.getByRole('link', { name: APPLY }).or(p.getByRole('button', { name: APPLY }));
-  if (!(await p.locator('input[type=email]').count()) && await apply.count()) {
+  if (!(await p.locator('input[type=email]:visible').count()) && await apply.count()) {
     await apply.first().click().catch(() => {});
     await p.waitForTimeout(wait);
   }
