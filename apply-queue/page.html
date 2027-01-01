@@ -319,8 +319,11 @@ details .list { margin-top: 10px; }
       const active = ["requested", "running", "filled", "needs-input", "approved"].includes(d.autoApply);
       // An Auto Apply already under way switches to prefill-only: drafted answers go in without the review stop.
       const toManual = () => setStatus(r.id, Object.assign({ applyMode: "manual" }, d.autoApply === "needs-input" ? { autoApply: "approved", autoApplyAt: new Date().toISOString() } : {}));
-      const mb = mk(d.autoApply === "failed" && man ? "Retry Manual Apply" : man && active ? "Manual Apply: prefilling" : "Manual Apply", ea ? queue : active ? toManual : manual, true);
-      if (man && active && !ea) mb.disabled = true;
+      // Only a request still being worked on locks the button; a filled or failed row can be prefilled again.
+      const working = ["requested", "running", "approved"].includes(d.autoApply);
+      const again = man && (d.autoApply === "failed" || d.autoApply === "filled");
+      const mb = mk(again ? "Retry Manual Apply" : man && working ? "Manual Apply: prefilling" : "Manual Apply", ea ? queue : again ? manual : active ? toManual : manual, true);
+      if (man && working && !ea) mb.disabled = true;
       acts.appendChild(mb);
       acts.appendChild(active
         ? mk(man ? "Cancel Manual Apply" : "Cancel Auto Apply", () => setStatus(r.id, { autoApply: DEL, applyMode: DEL, autoApplyAt: DEL, autoApplyNote: DEL }), false)
