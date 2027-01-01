@@ -2,7 +2,7 @@
 // answer either moves an unsent application to Applied or leaves a sent one failed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSubmitRequest, responseStatus, acceptedSubmit, pageOutcome, formUrl, openForm, isWttj, wttjApplyTarget, isForwardButton } from '../../apply-queue/forms.mjs';
+import { isSubmitRequest, responseStatus, acceptedSubmit, pageOutcome, formUrl, openForm, APPLY, isWttj, wttjApplyTarget, isForwardButton } from '../../apply-queue/forms.mjs';
 
 test('counts ATS submit POSTs, not analytics or GETs', () => {
   assert.equal(isSubmitRequest('POST', 'https://boards-api.greenhouse.io/v1/boards/x/jobs/1/application'), true);
@@ -83,6 +83,11 @@ test('openForm clicks Apply when the form is hidden behind it', async () => {
   const p = stubPage(0, true);
   await openForm(p, 0);
   assert.deepEqual(p.clicks, ['apply']);
+});
+
+test('Apply labels open forms but never match a send button', () => {
+  for (const l of ['Apply now', 'Postuler', 'Ansök nu', 'Ansök']) assert.match(l, APPLY);
+  for (const l of ['Skicka ansökan', 'Submit application', 'Envoyer ma candidature', 'Send']) assert.doesNotMatch(l, APPLY);
 });
 
 test('openForm leaves a visible form alone', async () => {
